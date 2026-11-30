@@ -5,6 +5,7 @@ import Player from "../entities/Player.js";
 import MovementSystem from "../systems/MovementSystem.js";
 import InputSystem from '../systems/InputSystem.js';
 import PlayerHUD from '../ui/PlayerHUD.js';
+import PathPreview from '../ui/PathPreview.js';
 
 /**
  * DungeonScene
@@ -41,13 +42,16 @@ export default class DungeonScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // 透過 GridMap 查詢並繪製地形。
+    const tiles = [];
+
     for (let y = 0; y < grid.height; y++) {
+      tiles[y] = [];
       for (let x = 0; x < grid.width; x++) {
         const tile = grid.getTile(x, y);
         const position = grid.toWorldPosition(x, y);
         const color = tile === TILE_TYPES.WALL ? 0x525661 : 0x282c35;
 
-        this.add
+        tiles[y][x] = this.add
           .rectangle(
             position.x,
             position.y,
@@ -91,6 +95,19 @@ export default class DungeonScene extends Phaser.Scene {
     });
 
     this.playerHUD.render(player);
+
+    // M2-C: path selection and visualization.
+    const pathText = this.add
+      .text(width / 2, 74, '', {
+        fontFamily: 'Arial',
+        fontSize: '15px',
+        color: '#b6cbd9',
+      })
+      .setOrigin(0.5);
+
+    this.pathPreview = new PathPreview(
+      grid, player, tiles, pathText
+    );
 
     this.movementHint = import.meta.env.DEV
       ? 'WASD / Arrows | DEV: K -25 HP / H +25 HP'
@@ -182,6 +199,7 @@ export default class DungeonScene extends Phaser.Scene {
     }
 
     this.playerHUD.render(this.player);
+    this.pathPreview?.sync();
   }
 
   bindMovementInput() {
@@ -237,6 +255,8 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+      this.pathPreview?.destroy();
+      this.pathPreview = null;
       this.playerHUD?.destroy();
       this.playerHUD = null;
     };

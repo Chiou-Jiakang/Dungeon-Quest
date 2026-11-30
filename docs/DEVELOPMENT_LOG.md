@@ -432,3 +432,43 @@ Vite Bundle 容量警告仍存在。
 目前 A* 尚未接入遊戲畫面。
 
 下一階段：M2-C 尋路視覺化與場景整合。
+
+## 2026-11-30：M2-C/D 尋路視覺化與結案
+
+基準版本：00e4ac0f564bedfc9598416eada188452096db81。
+
+完成項目：
+
+- 建立 src/ui/PathPreview.js。
+- 整合 DungeonScene 與 A* 尋路。
+- 支援滑鼠選取、目標高亮及路徑動態更新。
+- 支援阻擋目標、死亡限制及無路徑處理。
+- 完成場景生命週期與事件解除。
+- 建立 tests/path-preview.test.js。
+- 保留 M2-A/B 尋路核心與既有測試。
+
+本機技術驗收：
+
+- 既有測試：114/114 PASS。
+- 新增測試：12/12 PASS。
+- 累計測試：126/126 PASS。
+- Production Build：PASS。
+- Production Path Preview：PASS。
+- Development Hint Exclusion：PASS。
+- 技術驗收失敗：0。
+
+先前建置時間：442 ms。
+JavaScript Bundle：1,382.37 kB。
+Gzip：362.55 kB。
+
+瀏覽器截圖確認牆壁選取阻擋提示、
+玩家圖形與 HUD 座標 (3, 5) 一致。
+其餘操作依操作者測試回報通過。
+
+Vite Bundle 容量及 LF/CRLF 警告
+仍為非阻礙性問題。
+
+同步六份開發文件。
+M2 正式結案以 Git 遠端 SHA 一致性為準。
+
+下一里程碑：M3 敵人 AI 與 FSM。

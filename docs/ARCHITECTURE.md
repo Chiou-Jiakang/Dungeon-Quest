@@ -20,7 +20,7 @@
 | Persistence | 本機存檔與讀檔 |
 
 目前已實作基本場景管理、地圖、角色、移動、輸入及 HUD，
-獨立 A* 尋路核心已實作；尋路視覺化、敵人、戰鬥及持久化系統將逐步建立。
+A* 尋路核心及場景視覺化已實作；敵人、戰鬥及持久化系統將逐步建立。
 
 ## 3. 目前場景架構
 
@@ -60,6 +60,8 @@ flowchart TD
 | tests/m1-integration.test.js | M1 跨模組與場景整合回歸測試 |
 | src/systems/PathfindingSystem.js | A* 最短路徑搜尋與優先佇列 |
 | tests/pathfinding-system.test.js | 尋路單元測試與 BFS 最短路徑比對 |
+| src/ui/PathPreview.js | 滑鼠目標選取、路徑呈現及更新控制 |
+| tests/path-preview.test.js | 尋路預覽及場景整合回歸測試 |
 
 ## 5. 預計新增模組
 
@@ -288,3 +290,32 @@ g 為實際移動成本，h 為 Manhattan Distance。
 - 每次合法移動成本為 1。
 - 不支援加權地形及動態敵人佔位。
 - 尚未與 Phaser 場景整合。
+
+## M2-C/D 尋路視覺化架構
+
+PathPreview 負責協調 GridMap、Player、
+PathfindingSystem 與既有地形顯示物件。
+
+資料流：
+
+滑鼠選取目標
+-> GridMap 通行性驗證
+-> PathfindingSystem.findPath
+-> 路徑格子高亮及剩餘步數顯示。
+
+玩家移動時以最新座標重新尋路。
+使用起點及目標組成快取鍵，
+避免相同狀態重複計算及重繪。
+
+死亡時清除路徑；場景退出時解除滑鼠監聽。
+Phaser 場景負責銷毀其顯示物件。
+
+尋路核心不依賴 Phaser，
+可於 M3 直接提供給敵人 AI 使用。
+
+現行限制：
+
+- 四方向及單位移動成本。
+- 僅路徑預覽，不提供玩家自動移動。
+- 尚未處理動態敵人佔位或加權地形。
+- 真實瀏覽器端對端自動化仍待後續完善。
