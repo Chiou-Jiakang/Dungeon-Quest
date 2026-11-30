@@ -57,6 +57,7 @@ flowchart TD
 | src/ui/PlayerHUD.js | 角色資訊與動態 HP 進度條 |
 | tests/player-hud-state.test.js | HUD 狀態快照測試 |
 | tests/player-hud.test.js | HUD 顯示與生命週期測試 |
+| tests/m1-integration.test.js | M1 跨模組與場景整合回歸測試 |
 
 ## 5. 預計新增模組
 
@@ -216,3 +217,24 @@ InputSystem 與 PlayerHUD，並在場景退出時清理資源。
 
 開發專用 K/H 操作受 import.meta.env.DEV 控制，
 不屬於正式遊戲戰鬥機制。
+
+## M1-G 整合測試架構
+
+整合測試使用 Node.js Test Runner 與 EventEmitter，
+搭配實際核心模組及模擬 Phaser 場景環境。
+
+驗證模組：
+
+- GridMap
+- Player
+- MovementSystem
+- InputSystem
+- PlayerHudState
+- PlayerHUD
+- DungeonScene
+
+測試涵蓋全地圖移動、碰撞、輸入冷卻、狀態同步、
+死亡限制、場景重入及資源清理。
+
+測試不需要新增 npm 套件，也不修改正式遊戲邏輯。
+模擬場景測試不等同真實瀏覽器端對端測試。

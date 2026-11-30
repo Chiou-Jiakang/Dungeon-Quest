@@ -429,3 +429,43 @@ PlayerHUD 單元測試採用模擬 Phaser 顯示物件，
 
 Vite chunk 容量警告仍存在。
 新增檔案的 Staged Diff Check 及 Git 遠端一致性待結案驗收。
+
+## M1-G 完整功能與整合回歸驗收
+
+測試日期：2026-11-30。
+
+| ID | 測試項目 | 結果 |
+| --- | --- | --- |
+| M1-G01 | 全地圖四方向移動與碰撞 | PASS |
+| M1-G02 | 可通行格子連通性 | PASS |
+| M1-G03 | DungeonScene 初始化 | PASS |
+| M1-G04 | 鍵盤、角色圖形與 HUD 同步 | PASS |
+| M1-G05 | 撞牆及輸入冷卻 | PASS |
+| M1-G06 | 快捷鍵及文字輸入防護 | PASS |
+| M1-G07 | 長按與快速輸入 | PASS |
+| M1-G08 | 開發模式傷害及治療 | PASS |
+| M1-G09 | 死亡後移動與復活限制 | PASS |
+| M1-G10 | 正式模式停用測試控制 | PASS |
+| M1-G11 | 場景退出與重新進入 | PASS |
+| M1-G12 | 場景銷毀與資源清理 | PASS |
+
+累計自動化測試：98/98 PASS。
+
+| 驗收項目 | 結果 |
+| --- | --- |
+| 既有回歸測試 | 86/86 |
+| 新增整合測試 | 12/12 |
+| Production Build | PASS |
+| Production Output | PASS |
+| Development Hint Exclusion | PASS |
+| 技術驗收失敗 | 0 |
+
+Fail、Cancelled、Skipped、TODO 均為 0。
+
+正式版本截圖確認玩家座標及 HUD 同步，
+開發專用提示未顯示。
+
+場景整合測試使用模擬 Phaser 環境，
+不等同完整瀏覽器端對端測試。
+
+Vite Bundle 容量警告仍列為後續優化事項。
