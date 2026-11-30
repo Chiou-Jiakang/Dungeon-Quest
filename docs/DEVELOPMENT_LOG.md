@@ -494,3 +494,39 @@ M2 正式結案以 Git 遠端 SHA 一致性為準。
 尚未整合敵人圖形與實際 A* 追擊。
 
 下一階段：M3-D/E。
+
+## M3-D/E/F 敵人追擊與結案
+
+日期：2026-11-30。
+
+基準版本：
+d48f5a06bd09f67b7ac775e330927e26ad7a64c5。
+
+完成四份既有檔案修改及三份新檔案。
+整合 A* 敵人追擊、巡邏返回、角色佔位、
+回合控制及敵人畫面呈現。
+
+- 既有測試：150/150。
+- 新增測試：17/17。
+- 累計測試：167/167 PASS。
+- Production Build：PASS。
+- Production Enemy Integration：PASS。
+- Existing Path Preview：PASS。
+- Development Hint Exclusion：PASS。
+
+瀏覽器截圖確認：
+
+玩家位置為 (9, 1)；
+E1 位於 (8, 1)，E2 位於 (9, 2)。
+兩隻敵人均顯示 ATTACK。
+玩家 HP 為 100/100。
+敵人佔位提示正常顯示。
+
+待機回合、尋路預覽及場景重入
+依操作者結案前確認。
+
+同步六份開發文件。
+Git Commit、Push 與遠端 SHA 一致性
+作為 M3 正式結案條件。
+
+下一階段：M4 回合制戰鬥。

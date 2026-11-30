@@ -348,3 +348,42 @@ DEAD -> ATTACK -> CHASE -> PATROL / IDLE。
 多敵人佔位與場景整合留待 M3-D/E。
 
 本階段不依賴 Phaser。
+
+## M3-D/E/F 敵人追擊與回合架構
+
+| 模組 | 責任 |
+| --- | --- |
+| PathfindingSystem | A* 與動態障礙物判斷 |
+| EnemyAI | 巡邏、追擊、巡邏返回 |
+| EnemyTurnSystem | 回合控制與角色佔位 |
+| EnemyView | 敵人位置、狀態與 HP 顯示 |
+| DungeonScene | 輸入、回合與畫面整合 |
+
+資料流：
+
+KeyboardEvent
+-> InputSystem
+-> EnemyTurnSystem.tryPlayerMove
+-> MovementSystem
+-> EnemyAI.tick
+-> PathfindingSystem
+-> PlayerHUD / EnemyView / PathPreview。
+
+合法玩家移動觸發一個回合。
+敵人依固定順序各執行一次 AI 決策。
+非法移動不消耗回合。
+
+A* 透過 isBlocked callback 排除動態障礙物。
+敵人不得進入玩家或其他存活敵人的位置。
+死亡敵人不再阻擋移動。
+
+敵人狀態及 HP 顯示由 EnemyView 負責。
+場景退出時釋放相關顯示資源。
+
+本節取代 M3-A/B/C 的暫行 chase-pending
+與 patrol-rejoin-pending 行為。
+
+ATTACK 僅代表攻擊就緒。
+戰鬥傷害及主動攻擊留待 M4。
+
+玩家尋路預覽仍僅考慮靜態地形。

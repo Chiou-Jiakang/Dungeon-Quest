@@ -87,12 +87,17 @@ export default class PathfindingSystem {
   }
 
   // Returns a fresh path including start and goal, or null.
-  findPath(start, goal) {
+  findPath(start, goal, { isBlocked = () => false } = {}) {
     const grid = this.#grid;
+
+    if (typeof isBlocked !== 'function') {
+      throw new TypeError('Invalid obstacle predicate.');
+    }
 
     if (!valid(start) || !valid(goal) ||
         !grid.isWalkable(start.x, start.y) ||
-        !grid.isWalkable(goal.x, goal.y)) {
+        !grid.isWalkable(goal.x, goal.y) ||
+        isBlocked(start) || isBlocked(goal)) {
       return null;
     }
 
@@ -137,6 +142,8 @@ export default class PathfindingSystem {
       }
 
       for (const next of grid.getNeighbors(current.x, current.y)) {
+        if (isBlocked(next)) continue;
+
         const g = current.g + 1;
         const k = key(next);
 

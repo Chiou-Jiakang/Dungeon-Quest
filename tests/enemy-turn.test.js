@@ -1,0 +1,651 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
+
+import { FLOOR_01 } from '../src/data/levels.js';
+import GridMap from '../src/systems/GridMap.js';
+import Player from '../src/entities/Player.js';
+import Enemy from '../src/entities/Enemy.js';
+import EnemyAI from '../src/systems/EnemyAI.js';
+import EnemyTurnSystem from '../src/systems/EnemyTurnSystem.js';
+import PathfindingSystem from '../src/systems/PathfindingSystem.js';
+
+import {
+  ENEMY_STATES as S
+} from '../src/systems/EnemyStateMachine.js';
+
+const sceneUrl = new URL(
+  '../src/scenes/DungeonScene.js',
+  import.meta.url
+);
+
+// Load actual scene logic with a minimal Phaser test substitute.
+// Only module resolution and the Vite DEV flag are adapted.
+async function loadScene(dev) {
+  let source = await readFile(sceneUrl, 'utf8');
+
+  const phaserImport =
+    /^import Phaser from ["']phaser["'];/m;
+
+  assert.match(source, phaserImport);
+
+  source = source.replace(
+    phaserImport,
+    'const Phaser = { Scene: class {} };'
+  );
+
+  source = source.replace(
+    /from (["'])(\.\.?\/[^"']+)\1/g,
+    (_, quote, path) =>
+      'from ' + JSON.stringify(new URL(path, sceneUrl).href)
+  );
+
+  assert.equal(
+    (source.match(/import\.meta\.env\.DEV/g) ?? []).length,
+    2
+  );
+
+  source = source.replaceAll(
+    'import.meta.env.DEV',
+    String(dev)
+  );
+
+  const module = await import(
+    'data:text/javascript;charset=utf-8,' +
+    encodeURIComponent(source)
+  );
+
+  return module.default;
+}
+
+const DevScene = await loadScene(true);
+const ProdScene = await loadScene(false);
+
+class DisplayObject extends EventEmitter {
+  constructor(data) {
+    super();
+    Object.assign(this, data);
+    this.destroyCount = 0;
+  }
+
+  setOrigin() { return this; }
+  setStrokeStyle() { return this; }
+  setInteractive() { return this; }
+
+  setPosition(x, y) {
+    this.x = x;
+    this.y = y;
+    return this;
+  }
+
+  setText(text) {
+    this.text = text;
+    return this;
+  }
+
+  setScale(x, y) {
+    this.scale = [x, y];
+    return this;
+  }
+
+  setFillStyle(fill) {
+    this.fill = fill;
+    return this;
+  }
+
+  setVisible(visible) {
+    this.visible = visible;
+    return this;
+  }
+
+  setColor(color) {
+    this.color = color;
+    return this;
+  }
+
+  destroy() {
+    this.destroyCount++;
+  }
+}
+
+function fixture(t, Scene = DevScene) {
+  const scene = new Scene();
+  const keyboard = new EventEmitter();
+
+  const oldWindow = Object.getOwnPropertyDescriptor(
+    globalThis, 'window'
+  );
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    writable: true,
+    value: {
+      addEventListener: (name, fn) =>
+        keyboard.on(name, fn),
+      removeEventListener: (name, fn) =>
+        keyboard.off(name, fn)
+    }
+  });
+
+  t.after(() => {
+    try {
+      scene.events.emit('shutdown');
+    } finally {
+      if (oldWindow) {
+        Object.defineProperty(
+          globalThis, 'window', oldWindow
+        );
+      } else {
+        delete globalThis.window;
+      }
+    }
+  });
+
+  scene.scale = { width: 960, height: 640 };
+  scene.events = new EventEmitter();
+  scene.items = [];
+
+  scene.cameras = {
+    main: { setBackgroundColor() {} }
+  };
+
+  scene.add = {
+    text(x, y, text, style) {
+      const item = new DisplayObject({
+        x, y, text, style
+      });
+      scene.items.push(item);
+      return item;
+    },
+
+    rectangle(x, y, width, height, fill) {
+      const item = new DisplayObject({
+        x, y, width, height, fill
+      });
+      scene.items.push(item);
+      return item;
+    }
+  };
+
+  const transitions = [];
+
+  scene.scene = {
+    start(name) {
+      transitions.push(name);
+      scene.events.emit('shutdown');
+    }
+  };
+
+  let now = 0;
+
+  function create() {
+    scene.items = [];
+    scene.create();
+
+    const original =
+      scene.inputSystem.handleKey.bind(scene.inputSystem);
+
+    scene.inputSystem.handleKey = key =>
+      original(key, now);
+  }
+
+  create();
+
+  function key(value, time = 0, extra = {}) {
+    now = time;
+
+    const event = {
+      key: value,
+      repeat: false,
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      },
+      ...extra
+    };
+
+    keyboard.emit('keydown', event);
+    return event;
+  }
+
+  function text(prefix) {
+    const item = scene.items.find(
+      i => typeof i.text === 'string' &&
+        i.text.startsWith(prefix)
+    );
+    assert.ok(item, `Missing text: ${prefix}`);
+    return item;
+  }
+
+  function bar() {
+    const item = scene.items.find(
+      i => i.height === 12 &&
+        Array.isArray(i.scale)
+    );
+    assert.ok(item, 'Missing HP bar');
+    return item;
+  }
+
+  return {
+    scene, keyboard, transitions,
+    create, key, text, bar
+  };
+}
+
+function verifyPosition(scene, x, y) {
+  assert.deepEqual(
+    scene.player.getPosition(), { x, y }
+  );
+
+  const world = scene.gridMap.toWorldPosition(x, y);
+
+  for (const item of [
+    scene.playerSprite,
+    scene.playerLabel
+  ]) {
+    assert.deepEqual(
+      { x: item.x, y: item.y },
+      world
+    );
+  }
+}
+
+
+const p = (x, y) => ({ x, y });
+
+const open = (w, h) =>
+  new GridMap({
+    map: Array.from(
+      { length: h },
+      () => Array(w).fill(0)
+    ),
+    tileSize: 48
+  });
+
+const enemyAt = (id, x, y, options = {}) =>
+  new Enemy({ id, x, y, ...options });
+
+test('M3-DE01: A-star avoids dynamic obstacles', () => {
+  const finder = new PathfindingSystem(open(3, 3));
+
+  const path = finder.findPath(
+    p(0, 1), p(2, 1),
+    {
+      isBlocked: v => v.x === 1 && v.y === 1
+    }
+  );
+
+  assert.equal(path.length, 5);
+
+  assert.ok(path.every(
+    v => !(v.x === 1 && v.y === 1)
+  ));
+});
+
+test('M3-DE02: occupied endpoints and disconnected paths', () => {
+  const finder = new PathfindingSystem(open(3, 1));
+
+  assert.equal(
+    finder.findPath(p(0, 0), p(2, 0), {
+      isBlocked: v => v.x === 1
+    }),
+    null
+  );
+
+  assert.equal(
+    finder.findPath(p(0, 0), p(2, 0), {
+      isBlocked: v => v.x === 2
+    }),
+    null
+  );
+
+  assert.throws(() =>
+    finder.findPath(p(0, 0), p(2, 0), {
+      isBlocked: true
+    })
+  );
+});
+
+test('M3-DE03: chasing enemy routes around walls', () => {
+  const grid = new GridMap({
+    map: [[0, 1, 0], [0, 0, 0]],
+    tileSize: 48
+  });
+
+  const e = enemyAt('e1', 0, 0);
+  const player = new Player(p(2, 0));
+
+  const r = new EnemyAI(grid).tick(e, player);
+
+  assert.equal(r.action, 'chase-moved');
+  assert.deepEqual(r.to, p(0, 1));
+});
+
+test('M3-DE04: chase cannot cross occupied corridors', () => {
+  const e = enemyAt('e1', 0, 0);
+  const player = new Player(p(3, 0));
+
+  const r = new EnemyAI(open(4, 1)).tick(e, player, {
+    isOccupied: v => v.x === 1
+  });
+
+  assert.equal(r.action, 'chase-blocked');
+  assert.deepEqual(e.getPosition(), p(0, 0));
+});
+
+test('M3-DE05: chase stops adjacent without damage', () => {
+  const ai = new EnemyAI(open(3, 1));
+  const e = enemyAt('e1', 0, 0);
+  const player = new Player(p(2, 0));
+
+  assert.equal(
+    ai.tick(e, player).action,
+    'chase-moved'
+  );
+
+  assert.deepEqual(e.getPosition(), p(1, 0));
+  assert.equal(e.state, S.ATTACK);
+
+  assert.equal(
+    ai.tick(e, player).action,
+    'attack-ready'
+  );
+
+  assert.equal(player.hp, 100);
+  assert.deepEqual(e.getPosition(), p(1, 0));
+});
+
+test('M3-DE06: patrol respects occupied tiles', () => {
+  const e = enemyAt('e1', 0, 0, {
+    detectionRange: 1,
+    patrolRoute: [p(0, 0), p(1, 0)]
+  });
+
+  const player = new Player(p(3, 0));
+
+  const r = new EnemyAI(open(4, 1)).tick(e, player, {
+    isOccupied: v => v.x === 1
+  });
+
+  assert.equal(r.action, 'patrol-blocked');
+  assert.deepEqual(e.getPosition(), p(0, 0));
+});
+
+test('M3-DE07: enemy rejoins nearest reachable patrol tile', () => {
+  const ai = new EnemyAI(open(5, 3));
+
+  const e = enemyAt('e1', 0, 0, {
+    detectionRange: 1,
+    patrolRoute: [p(0, 0), p(1, 0)]
+  });
+
+  e.setPosition(2, 1);
+
+  const player = new Player(p(4, 2));
+
+  assert.equal(
+    ai.tick(e, player).action,
+    'patrol-return-moved'
+  );
+
+  assert.equal(
+    ai.tick(e, player).action,
+    'patrol-return-moved'
+  );
+
+  assert.deepEqual(e.getPosition(), p(1, 0));
+});
+
+test('M3-DE08: invalid initial occupancy is rejected', () => {
+  const grid = open(4, 1);
+  const player = new Player(p(0, 0));
+
+  assert.throws(() => new EnemyTurnSystem(
+    grid, player,
+    [enemyAt('e1', 0, 0)]
+  ));
+
+  assert.throws(() => new EnemyTurnSystem(
+    grid, player,
+    [
+      enemyAt('e1', 1, 0),
+      enemyAt('e2', 1, 0)
+    ]
+  ));
+
+  assert.throws(() => new EnemyTurnSystem(
+    grid, player,
+    [
+      enemyAt('e1', 1, 0),
+      enemyAt('e1', 2, 0)
+    ]
+  ));
+});
+
+test('M3-DE09: valid movement advances one enemy turn', () => {
+  const grid = new GridMap(FLOOR_01);
+  const player = new Player(p(1, 1));
+
+  const e1 = enemyAt('e1', 8, 5, {
+    patrolRoute: [p(8, 5), p(9, 5)]
+  });
+
+  const e2 = enemyAt('e2', 9, 3, {
+    patrolRoute: [p(9, 3), p(9, 4)]
+  });
+
+  const turns = new EnemyTurnSystem(
+    grid, player, [e1, e2]
+  );
+
+  const r = turns.tryPlayerMove(1, 0);
+
+  assert.equal(r.moved, true);
+  assert.equal(turns.turn, 1);
+  assert.equal(r.enemyActions.length, 2);
+
+  assert.deepEqual(e1.getPosition(), p(9, 5));
+  assert.deepEqual(e2.getPosition(), p(9, 4));
+});
+
+test('M3-DE10: blocked player moves consume no turn', () => {
+  const player = new Player(p(0, 0));
+  const e = enemyAt('e1', 1, 0);
+
+  const turns = new EnemyTurnSystem(
+    open(3, 1), player, [e]
+  );
+
+  assert.equal(
+    turns.tryPlayerMove(1, 0).reason,
+    'enemy-occupied'
+  );
+
+  assert.equal(
+    turns.tryPlayerMove(-1, 0).moved,
+    false
+  );
+
+  assert.equal(turns.turn, 0);
+  assert.deepEqual(player.getPosition(), p(0, 0));
+  assert.deepEqual(e.getPosition(), p(1, 0));
+});
+
+test('M3-DE11: multiple enemies never overlap', () => {
+  const player = new Player(p(4, 0));
+  const e1 = enemyAt('e1', 0, 0);
+  const e2 = enemyAt('e2', 1, 0);
+
+  const turns = new EnemyTurnSystem(
+    open(5, 1), player, [e1, e2]
+  );
+
+  const r = turns.tryPlayerMove(-1, 0);
+
+  assert.equal(r.enemyActions[0].action, 'chase-blocked');
+  assert.equal(r.enemyActions[1].action, 'chase-moved');
+
+  assert.deepEqual(e1.getPosition(), p(0, 0));
+  assert.deepEqual(e2.getPosition(), p(2, 0));
+  assert.deepEqual(player.getPosition(), p(3, 0));
+
+  assert.equal(
+    turns.tryPlayerMove(-1, 0).reason,
+    'enemy-occupied'
+  );
+
+  assert.equal(turns.turn, 1);
+});
+
+test('M3-DE12: dead enemies do not block and dead players cannot act', () => {
+  const player = new Player(p(0, 0));
+  const e = enemyAt('e1', 1, 0);
+
+  const turns = new EnemyTurnSystem(
+    open(3, 1), player, [e]
+  );
+
+  e.takeDamage(e.hp);
+
+  assert.equal(
+    turns.tryPlayerMove(1, 0).moved,
+    true
+  );
+
+  assert.deepEqual(player.getPosition(), p(1, 0));
+
+  player.takeDamage(player.hp);
+
+  assert.equal(
+    turns.tryPlayerMove(1, 0).reason,
+    'dead'
+  );
+
+  assert.equal(turns.turn, 1);
+});
+
+test('M3-DE13: scene spawns two enemies without idle turns', t => {
+  const { scene } = fixture(t, ProdScene);
+
+  assert.equal(scene.enemyViews.length, 2);
+  assert.equal(scene.enemyTurnSystem.enemies.length, 2);
+
+  const before = scene.enemyTurnSystem.enemies.map(
+    e => e.getPosition()
+  );
+
+  scene.pathPreview.select(4, 1);
+
+  for (let i = 0; i < 30; i++) {
+    scene.update();
+  }
+
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+
+  assert.deepEqual(
+    scene.enemyTurnSystem.enemies.map(e => e.getPosition()),
+    before
+  );
+});
+
+test('M3-DE14: keyboard turns synchronize enemy presentation', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  key('d', 0);
+
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+
+  verifyPosition(scene, 2, 1);
+
+  scene.enemyTurnSystem.enemies.forEach((e, i) => {
+    const p = e.getPosition();
+    const world = scene.gridMap.toWorldPosition(p.x, p.y);
+    const view = scene.enemyViews[i];
+
+    assert.equal(view.body.x, world.x);
+    assert.equal(view.body.y, world.y);
+    assert.equal(view.status.text, e.state);
+  });
+
+  key('d', 50, { repeat: true });
+
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+});
+
+test('M3-DE15: scene chase and player collision are integrated', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(4, 5);
+  scene.update();
+
+  key('d', 0);
+
+  const e = scene.enemyTurnSystem.enemies[0];
+
+  assert.deepEqual(e.getPosition(), p(7, 5));
+  verifyPosition(scene, 5, 5);
+
+  key('d', 150);
+
+  verifyPosition(scene, 6, 5);
+  assert.equal(e.state, S.ATTACK);
+
+  key('d', 300);
+
+  verifyPosition(scene, 6, 5);
+
+  assert.equal(
+    scene.movementText.text,
+    'Blocked: enemy-occupied'
+  );
+
+  assert.equal(scene.enemyTurnSystem.turn, 2);
+  assert.equal(scene.player.hp, 100);
+});
+
+test('M3-DE16: scene exit destroys enemy views and resets turns', t => {
+  const f = fixture(t);
+  const { scene, key, keyboard } = f;
+
+  key('d', 0);
+
+  const oldView = scene.enemyViews[0];
+
+  scene.events.emit('shutdown');
+
+  assert.equal(oldView.body.destroyCount, 1);
+  assert.equal(oldView.bar.destroyCount, 1);
+  assert.equal(scene.enemyTurnSystem, null);
+  assert.equal(scene.enemyViews.length, 0);
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+
+  assert.doesNotThrow(() => scene.update());
+
+  f.create();
+
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(scene.enemyViews.length, 2);
+  assert.notEqual(scene.enemyViews[0], oldView);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+});
+
+test('M3-DE17: enemy HP and death presentation synchronize', t => {
+  const { scene } = fixture(t);
+
+  const e = scene.enemyTurnSystem.enemies[0];
+  const view = scene.enemyViews[0];
+
+  e.takeDamage(10);
+  scene.update();
+
+  assert.deepEqual(view.bar.scale, [0.75, 1]);
+
+  e.takeDamage(30);
+  scene.update();
+
+  assert.equal(e.state, S.DEAD);
+  assert.equal(view.body.visible, false);
+  assert.equal(view.bar.visible, false);
+  assert.equal(view.status.visible, false);
+});

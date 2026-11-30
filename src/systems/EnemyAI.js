@@ -1,6 +1,7 @@
 import GridMap from './GridMap.js';
 import Enemy from '../entities/Enemy.js';
 import Player from '../entities/Player.js';
+import PathfindingSystem from './PathfindingSystem.js';
 
 import {
   ENEMY_STATES as S
@@ -9,8 +10,12 @@ import {
 const same = (a, b) =>
   a.x === b.x && a.y === b.y;
 
+const distance = (a, b) =>
+  Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
 export default class EnemyAI {
   #grid;
+  #finder;
 
   constructor(grid) {
     if (!(grid instanceof GridMap)) {
@@ -18,12 +23,16 @@ export default class EnemyAI {
     }
 
     this.#grid = grid;
+    this.#finder = new PathfindingSystem(grid);
   }
 
-  tick(enemy, player) {
+  tick(enemy, player, {
+    isOccupied = () => false
+  } = {}) {
     if (!(enemy instanceof Enemy) ||
-        !(player instanceof Player)) {
-      throw new TypeError('Enemy and Player required.');
+        !(player instanceof Player) ||
+        typeof isOccupied !== 'function') {
+      throw new TypeError('Invalid AI dependencies.');
     }
 
     const from = enemy.getPosition();
@@ -35,7 +44,9 @@ export default class EnemyAI {
       to: enemy.getPosition()
     });
 
-    if (!enemy.isAlive()) return result('dead');
+    if (!enemy.isAlive()) {
+      return result('dead');
+    }
 
     const target = player.getPosition();
     const route = enemy.getPatrolRoute();
@@ -46,52 +57,99 @@ export default class EnemyAI {
     if (!walkable(from) ||
         !walkable(target) ||
         route.some(p => !walkable(p))) {
-      throw new RangeError(
-        'Invalid enemy, player or patrol terrain.'
-      );
+      throw new RangeError('Invalid actor terrain.');
     }
 
     if (player.isAlive() && same(from, target)) {
       throw new RangeError('Overlapping living actors.');
     }
 
-    const distance =
-      Math.abs(from.x - target.x) +
-      Math.abs(from.y - target.y);
+    if (isOccupied(from)) {
+      throw new RangeError('Overlapping enemies.');
+    }
+
+    const blocked = p =>
+      same(p, target) || isOccupied(p);
+
+    const move = (next, action) => {
+      if (!next ||
+          !walkable(next) ||
+          blocked(next) ||
+          distance(from, next) !== 1) {
+        return result('movement-blocked');
+      }
+
+      enemy.setPosition(next.x, next.y);
+
+      enemy.evaluateState(
+        player.isAlive(),
+        distance(next, target)
+      );
+
+      return result(action);
+    };
 
     const state = enemy.evaluateState(
       player.isAlive(),
-      distance
+      distance(from, target)
     );
 
     if (state === S.IDLE) {
       return result('idle');
     }
 
-    if (state === S.CHASE) {
-      return result('chase-pending');
-    }
-
     if (state === S.ATTACK) {
       return result('attack-ready');
+    }
+
+    if (state === S.CHASE) {
+      const path = this.#finder.findPath(
+        from,
+        target,
+        { isBlocked: isOccupied }
+      );
+
+      if (!path || path.length < 2) {
+        return result('chase-blocked');
+      }
+
+      return move(path[1], 'chase-moved');
     }
 
     const index = route.findIndex(
       p => same(p, from)
     );
 
-    if (index < 0) {
-      return result('patrol-rejoin-pending');
+    if (index >= 0) {
+      const next = route[(index + 1) % route.length];
+
+      if (blocked(next)) {
+        return result('patrol-blocked');
+      }
+
+      return move(next, 'patrol-moved');
     }
 
-    const next = route[(index + 1) % route.length];
+    // Find the shortest reachable patrol reentry point.
+    let best = null;
 
-    if (same(next, target)) {
-      return result('patrol-blocked');
+    for (const goal of route) {
+      const path = this.#finder.findPath(
+        from,
+        goal,
+        { isBlocked: blocked }
+      );
+
+      if (path && path.length > 1 &&
+          (!best || path.length < best.length)) {
+        best = path;
+      }
     }
 
-    enemy.setPosition(next.x, next.y);
+    if (!best) {
+      return result('patrol-return-blocked');
+    }
 
-    return result('patrol-moved');
+    return move(best[1], 'patrol-return-moved');
   }
 }

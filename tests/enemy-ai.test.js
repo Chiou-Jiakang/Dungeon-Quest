@@ -265,12 +265,13 @@ test('M3-ABC18: idle enemy stays still', () => {
   assert.deepEqual(r.from, r.to);
 });
 
-test('M3-ABC19: chase decision does not move yet', () => {
+test('M3-ABC19: chase decision moves one cardinal tile', () => {
   const r = ai().tick(enemy(), player(5, 5));
 
   assert.equal(r.state, S.CHASE);
-  assert.equal(r.action, 'chase-pending');
-  assert.deepEqual(r.from, r.to);
+  assert.equal(r.action, 'chase-moved');
+  assert.deepEqual(r.from, p(8, 5));
+  assert.deepEqual(r.to, p(7, 5));
 });
 
 test('M3-ABC20: attack-ready does not damage player', () => {
@@ -296,10 +297,11 @@ test('M3-ABC21: lost target resumes patrol', () => {
 
   assert.equal(
     a.tick(e, u).action,
-    'patrol-moved'
+    'patrol-return-moved'
   );
 
   assert.equal(e.state, S.PATROL);
+  assert.deepEqual(e.getPosition(), p(8, 5));
 });
 
 test('M3-ABC22: dead enemy performs no action', () => {
@@ -353,8 +355,8 @@ test('M3-ABC24: off-route and occupied patrol handled', () => {
 
   assert.equal(
     a.tick(e, u).action,
-    'patrol-rejoin-pending'
+    'patrol-return-moved'
   );
 
-  assert.deepEqual(e.getPosition(), p(6, 5));
+  assert.deepEqual(e.getPosition(), p(7, 5));
 });

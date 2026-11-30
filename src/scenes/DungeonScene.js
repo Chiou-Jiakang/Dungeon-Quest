@@ -2,7 +2,9 @@ import Phaser from "phaser";
 import { FLOOR_01, TILE_TYPES } from "../data/levels.js";
 import GridMap from "../systems/GridMap.js";
 import Player from "../entities/Player.js";
-import MovementSystem from "../systems/MovementSystem.js";
+import Enemy from '../entities/Enemy.js';
+import EnemyTurnSystem from '../systems/EnemyTurnSystem.js';
+import EnemyView from '../ui/EnemyView.js';
 import InputSystem from '../systems/InputSystem.js';
 import PlayerHUD from '../ui/PlayerHUD.js';
 import PathPreview from '../ui/PathPreview.js';
@@ -148,7 +150,41 @@ export default class DungeonScene extends Phaser.Scene {
       this.scene.start("MenuScene");
     });
 
-    this.movementSystem = new MovementSystem(grid);
+    // M3-D/E: enemies and turn-based movement.
+    const enemies = [
+      new Enemy({
+        id: 'goblin-01',
+        x: 8,
+        y: 5,
+        patrolRoute: [
+          { x: 8, y: 5 },
+          { x: 9, y: 5 }
+        ]
+      }),
+      new Enemy({
+        id: 'goblin-02',
+        x: 9,
+        y: 3,
+        patrolRoute: [
+          { x: 9, y: 3 },
+          { x: 9, y: 4 }
+        ]
+      })
+    ];
+
+    this.enemyTurnSystem = new EnemyTurnSystem(
+      grid, player, enemies
+    );
+
+    this.movementSystem =
+      this.enemyTurnSystem.movementSystem;
+
+    this.enemyViews = enemies.map(
+      (enemy, i) => new EnemyView(
+        this, grid, enemy, i + 1
+      )
+    );
+
     this.inputSystem = new InputSystem();
     this.bindMovementInput();
 
@@ -200,6 +236,10 @@ export default class DungeonScene extends Phaser.Scene {
 
     this.playerHUD.render(this.player);
     this.pathPreview?.sync();
+
+    for (const view of this.enemyViews ?? []) {
+      view.render();
+    }
   }
 
   bindMovementInput() {
@@ -236,10 +276,9 @@ export default class DungeonScene extends Phaser.Scene {
       const direction = input.handleKey(event.key);
       if (!direction) return;
 
-      const result = this.movementSystem.tryMove(
-        this.player,
+      const result = this.enemyTurnSystem.tryPlayerMove(
         direction.dx,
-        direction.dy,
+        direction.dy
       );
       if (!result.moved) {
         this.movementText.setText(`Blocked: ${result.reason}`);
@@ -255,6 +294,14 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+
+      for (const view of this.enemyViews ?? []) {
+        view.destroy();
+      }
+
+      this.enemyViews = [];
+      this.enemyTurnSystem = null;
+
       this.pathPreview?.destroy();
       this.pathPreview = null;
       this.playerHUD?.destroy();

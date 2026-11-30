@@ -615,3 +615,52 @@ Production Path Preview：PASS。
 
 本階段不包含敵人畫面與實際 A* 追擊，
 因此敵人瀏覽器操作驗收留待 M3-D/E。
+
+## M3-D/E/F 敵人與回合整合驗收
+
+| ID | 測試內容 | 結果 |
+| --- | --- | --- |
+| M3-DE01 | A* 動態障礙物迴避 | PASS |
+| M3-DE02 | 佔位終點與無路徑處理 | PASS |
+| M3-DE03 | 敵人繞牆追擊 | PASS |
+| M3-DE04 | 佔位走廊阻擋 | PASS |
+| M3-DE05 | 相鄰停止且尚不扣血 | PASS |
+| M3-DE06 | 巡邏佔位限制 | PASS |
+| M3-DE07 | 返回最近可抵達巡邏格 | PASS |
+| M3-DE08 | 非法初始佔位防護 | PASS |
+| M3-DE09 | 合法移動觸發回合 | PASS |
+| M3-DE10 | 非法移動不消耗回合 | PASS |
+| M3-DE11 | 多敵人不得重疊 | PASS |
+| M3-DE12 | 死亡角色移動限制 | PASS |
+| M3-DE13 | 場景初始化及待機 | PASS |
+| M3-DE14 | 鍵盤回合與畫面同步 | PASS |
+| M3-DE15 | 場景追擊及角色碰撞 | PASS |
+| M3-DE16 | 場景退出及回合重設 | PASS |
+| M3-DE17 | 敵人 HP 與死亡呈現 | PASS |
+
+| 測試分類 | 通過數量 |
+| --- | --- |
+| M1 | 98/98 |
+| M2 | 28/28 |
+| M3-A/B/C | 24/24 |
+| M3-D/E | 17/17 |
+| 合計 | 167/167 |
+
+Fail、Cancelled、Skipped、TODO：全部為 0。
+
+Production Build：PASS。
+Production Enemy Integration：PASS。
+Existing Path Preview：PASS。
+Development Hint Exclusion：PASS。
+
+M3-ABC19、21、24 已更新為實際追擊與返回行為。
+
+瀏覽器截圖確認敵人生成、ATTACK 狀態、
+玩家位置及敵人佔位阻擋。
+其餘結案操作依操作者確認。
+
+場景整合測試採模擬 Phaser 環境，
+不等同完整瀏覽器端對端自動化測試。
+測試通過率亦不等同程式碼覆蓋率。
+
+M3 既定技術驗收完成。

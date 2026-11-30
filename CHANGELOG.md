@@ -136,3 +136,32 @@
 - 累計測試：150/150 PASS。
 - Production Build：PASS。
 - 尚未接入 Phaser 場景。
+
+## M3-D/E/F 敵人追擊與里程碑結案
+
+### Added
+
+- EnemyTurnSystem 回合與角色佔位管理。
+- EnemyView 敵人圖形、狀態及 HP 顯示。
+- 第一層兩隻 Goblin 與巡邏配置。
+- 17 項敵人移動與場景整合測試。
+
+### Changed
+
+- PathfindingSystem 支援動態障礙物。
+- EnemyAI 支援實際 A* 追擊與巡邏返回。
+- DungeonScene 整合敵人回合及畫面。
+- 更新三項舊有暫行 AI 行為測試。
+
+### Verified
+
+- 累計測試：167/167 PASS。
+- 正式建置與敵人整合：PASS。
+- 既有尋路預覽保留。
+- 瀏覽器敵人碰撞及 ATTACK 狀態確認正常。
+
+### Known limitations
+
+- 尚未實作戰鬥傷害。
+- 玩家路徑預覽尚未納入敵人佔位。
+- 完整真實瀏覽器自動化留待 M8。
