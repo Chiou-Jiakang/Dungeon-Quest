@@ -469,3 +469,29 @@ Fail、Cancelled、Skipped、TODO 均為 0。
 不等同完整瀏覽器端對端測試。
 
 Vite Bundle 容量警告仍列為後續優化事項。
+
+## M1-H 最終回歸驗收
+
+| 測試模組 | 通過數量 |
+| --- | --- |
+| M1-A 地圖資料 | 6/6 |
+| M1-B GridMap | 12/12 |
+| M1-C Player | 14/14 |
+| M1-D MovementSystem | 16/16 |
+| M1-E InputSystem | 16/16 |
+| M1-F HUD | 22/22 |
+| M1-G 整合回歸 | 12/12 |
+| 合計 | 98/98 |
+
+Fail、Cancelled、Skipped、TODO：全部為 0。
+
+Production Build：PASS。
+Production Output：PASS。
+Development Hint Exclusion：PASS。
+
+整合測試包含模擬 Phaser 場景及鍵盤事件。
+測試通過率不等同程式碼覆蓋率，
+亦不代表完整真實瀏覽器端對端驗收。
+
+M1 既定技術驗收通過。
+下一階段為 M2 尋路演算法開發。

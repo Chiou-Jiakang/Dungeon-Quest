@@ -374,3 +374,28 @@ HUD 座標與圖形一致，DEV 提示未顯示。
 
 本階段未修改核心遊戲程式。
 下一階段：M1-H 整體結案。
+
+## M1-H：地下城地圖與玩家移動結案
+
+基準版本：25add36523c5772df676bf0649c0689cc8470e0b。
+
+完成 M1-A 至 M1-G 的整體回歸及文件驗收。
+
+- 累計自動化測試：98/98 PASS。
+- 新增整合測試：12/12 PASS。
+- Production Build：PASS。
+- Production Output：PASS。
+- Development Hint Exclusion：PASS。
+- 本階段不修改核心遊戲程式。
+- 同步六份開發文件及里程碑狀態。
+
+既有非阻礙性問題保留：
+
+- JavaScript Bundle 容量警告。
+- HUD 與行動裝置版面優化。
+- 更完整的真實瀏覽器端對端測試。
+
+M1 結案版本以 Git Commit、Push 及遠端 SHA
+一致性驗收結果為準。
+
+下一里程碑：M2 A* 尋路演算法。

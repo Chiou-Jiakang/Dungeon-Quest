@@ -12,7 +12,7 @@ Dungeon Quest 是一款以 JavaScript、Phaser 與 Vite 開發的
 - 開發起始日期：2026-11-25
 - 目前版本：0.0.0（Development Build）
 - 正式發布目標：v1.0.0
-- 開發狀態：M1-A 至 M1-G 技術驗收完成；下一階段為 M1-H 整體結案
+- 開發狀態：M1 地下城地圖與玩家移動完成；下一階段為 M2 A* 尋路演算法
 - 開發模式：單人獨立開發
 - 遊戲類型：2D 俯視角地下城 RPG
 
@@ -137,6 +137,24 @@ npm run preview
 - 驗證死亡限制、場景重入及事件清理。
 - 累計自動化測試：98/98 PASS。
 - Production Build 與正式建置產物檢查：PASS。
-- 下一階段為 M1-H 整體結案。
+- M1-G 完成後進入 M1-H 整體結案。
 
 場景自動化測試採用模擬 Phaser 環境。
+
+## M1 里程碑完成總結
+
+M1-A 至 M1-H 已完成既定開發及技術驗收。
+
+- 地下城地圖與 GridMap。
+- Player 角色狀態管理。
+- MovementSystem 四方向移動與碰撞。
+- InputSystem 鍵盤控制。
+- PlayerHudState 與 PlayerHUD。
+- 跨模組整合及回歸測試。
+- 累計自動化測試：98/98 PASS。
+- Production Build：PASS。
+
+目前為可操作的地下城探索原型，
+尚未完成敵人 AI、尋路、戰鬥或存檔。
+
+下一里程碑：M2 A* 尋路演算法。

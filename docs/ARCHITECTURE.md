@@ -238,3 +238,21 @@ InputSystem 與 PlayerHUD，並在場景退出時清理資源。
 
 測試不需要新增 npm 套件，也不修改正式遊戲邏輯。
 模擬場景測試不等同真實瀏覽器端對端測試。
+
+## M1-H 核心架構結案
+
+M1 已建立後續尋路、敵人 AI 與戰鬥系統所需的基礎。
+
+- GridMap：地圖、通行性及鄰接節點。
+- Player：角色屬性與生命週期。
+- MovementSystem：合法移動與碰撞。
+- InputSystem：方向輸入與冷卻。
+- PlayerHudState：唯讀狀態快照。
+- PlayerHUD：遊戲狀態顯示。
+- DungeonScene：場景與各模組協調。
+
+M2 將建立獨立 A* 尋路模組，
+使用 GridMap 的通行規則及鄰接節點。
+
+尋路核心應與 Phaser 渲染分離，
+以便獨立測試及供後續敵人 AI 使用。
