@@ -120,3 +120,19 @@
 - 像素化渲染使文字略有鋸齒。
 
 目前尚未發布正式版本。
+
+## M3-A/B/C 敵人 AI 核心
+
+### Added
+
+- Enemy 敵人角色資料模組。
+- EnemyStateMachine 有限狀態機。
+- EnemyAI 待機、巡邏及玩家偵測。
+- 24 項敵人及 FSM 自動化測試。
+
+### Verified
+
+- 新增測試：24/24 PASS。
+- 累計測試：150/150 PASS。
+- Production Build：PASS。
+- 尚未接入 Phaser 場景。

@@ -319,3 +319,32 @@ Phaser 場景負責銷毀其顯示物件。
 - 僅路徑預覽，不提供玩家自動移動。
 - 尚未處理動態敵人佔位或加權地形。
 - 真實瀏覽器端對端自動化仍待後續完善。
+
+## M3-A/B/C 敵人 AI 架構
+
+| 檔案 | 責任 |
+| --- | --- |
+| src/entities/Enemy.js | 敵人資料、生命值、巡邏路線及狀態 |
+| src/systems/EnemyStateMachine.js | 有限狀態機與狀態轉移 |
+| src/systems/EnemyAI.js | 地形驗證、偵測與巡邏決策 |
+| tests/enemy-ai.test.js | 敵人及 FSM 測試 |
+
+Enemy 持有獨立 FSM 與私有角色狀態。
+EnemyAI 透過 GridMap 驗證位置及通行性。
+
+tick(enemy, player) 回傳狀態、行動、原位置及新位置。
+
+狀態優先順序：
+
+DEAD -> ATTACK -> CHASE -> PATROL / IDLE。
+
+敵人死亡為終止狀態。
+預設偵測距離為 4 格，不包含視線遮蔽判斷。
+循環巡邏路線須由合法的相鄰格子組成。
+
+現行追擊僅回傳 chase-pending。
+攻擊僅回傳 attack-ready，不造成傷害。
+偏離巡邏路線的重新接入留待 M3-D。
+多敵人佔位與場景整合留待 M3-D/E。
+
+本階段不依賴 Phaser。

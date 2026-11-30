@@ -574,3 +574,44 @@ Development Hint Exclusion：PASS。
 測試通過率不等同程式碼覆蓋率。
 
 M2 既定驗收完成。
+
+## M3-A/B/C 自動化驗收
+
+| ID | 測試內容 | 結果 |
+| --- | --- | --- |
+| M3-ABC01 | 預設敵人屬性 | PASS |
+| M3-ABC02 | 自訂屬性與獨立狀態 | PASS |
+| M3-ABC03 | 非法屬性防護 | PASS |
+| M3-ABC04 | 屬性與資料隔離 | PASS |
+| M3-ABC05 | 非法巡邏路線 | PASS |
+| M3-ABC06 | 座標更新原子性 | PASS |
+| M3-ABC07 | 傷害與治療邊界 | PASS |
+| M3-ABC08 | 死亡終止狀態 | PASS |
+| M3-ABC09 | FSM 初始狀態 | PASS |
+| M3-ABC10 | 待機與巡邏切換 | PASS |
+| M3-ABC11 | 偵測距離邊界 | PASS |
+| M3-ABC12 | 攻擊與追擊切換 | PASS |
+| M3-ABC13 | 失去目標後恢復巡邏 | PASS |
+| M3-ABC14 | 不偵測死亡玩家 | PASS |
+| M3-ABC15 | 非法 FSM 輸入及死亡限制 | PASS |
+| M3-ABC16 | AI 相依物件防護 | PASS |
+| M3-ABC17 | 循環巡邏與單格移動 | PASS |
+| M3-ABC18 | 待機時維持座標 | PASS |
+| M3-ABC19 | 追擊決策 | PASS |
+| M3-ABC20 | 攻擊就緒不扣血 | PASS |
+| M3-ABC21 | 失去玩家後恢復巡邏 | PASS |
+| M3-ABC22 | 死亡敵人停止行動 | PASS |
+| M3-ABC23 | 非法地形及角色重疊防護 | PASS |
+| M3-ABC24 | 偏離巡邏路線與佔位處理 | PASS |
+
+既有測試：126/126。
+新增測試：24/24。
+合計：150/150 PASS。
+
+Fail、Cancelled、Skipped、TODO：全部為 0。
+
+Production Build：PASS。
+Production Path Preview：PASS。
+
+本階段不包含敵人畫面與實際 A* 追擊，
+因此敵人瀏覽器操作驗收留待 M3-D/E。

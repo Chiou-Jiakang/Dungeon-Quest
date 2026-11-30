@@ -12,7 +12,7 @@ Dungeon Quest 是一款以 JavaScript、Phaser 與 Vite 開發的
 - 開發起始日期：2026-11-25
 - 目前版本：0.0.0（Development Build）
 - 正式發布目標：v1.0.0
-- 開發狀態：M0 至 M2 完成；下一階段為 M3 敵人 AI 與 FSM
+- 開發狀態：M0 至 M2 完成；M3-A/B/C 敵人與 FSM 核心完成，下一階段為 M3-D/E
 - 開發模式：單人獨立開發
 - 遊戲類型：2D 俯視角地下城 RPG
 
@@ -28,12 +28,12 @@ Dungeon Quest 是一款以 JavaScript、Phaser 與 Vite 開發的
 - 新增 Player 玩家角色模組與初始狀態顯示：座標、HP、攻擊力、防禦力、等級、經驗值與存活狀態。
 - MovementSystem 格子移動與碰撞規則，支援四方向單格移動、牆壁與邊界判斷。
 - InputSystem 已接入 DungeonScene：WASD／方向鍵控制，150 ms 共用冷卻，合法移動後更新玩家圖形與座標。
-- 地圖、角色、移動、輸入、HUD、A* 尋路及視覺化累計 126 項自動化測試通過。
+- 地圖、角色、移動、HUD、A* 尋路、敵人及 FSM 累計 150 項自動化測試通過。
 - 玩家位置的圖形化展示。
 - 地下城與主選單雙向切換。
 - Vite 正式版本建置。
 
-目前具備角色移動、碰撞、動態 HUD、A* 最短路徑搜尋及視覺化；敵人 AI、戰鬥與存檔尚未完成。
+目前具備角色移動、碰撞、動態 HUD、A* 尋路視覺化及獨立敵人 FSM 核心；敵人場景整合、戰鬥與存檔尚未完成。
 
 ## 預計開發功能
 
@@ -191,3 +191,21 @@ M1-A 至 M1-H 已完成既定開發及技術驗收。
 M2-A 至 M2-D 已完成既定技術驗收。
 
 下一里程碑：M3 敵人 AI 與 FSM。
+
+## M3-A/B/C 敵人角色與 FSM 核心
+
+- 新增 Enemy、EnemyStateMachine 與 EnemyAI。
+- 支援敵人座標、HP、攻擊力及防禦力。
+- 支援 IDLE、PATROL、CHASE、ATTACK、DEAD。
+- 支援四方向循環巡邏。
+- 使用 Manhattan Distance 偵測玩家。
+- 預設偵測距離為 4 格。
+- 敵人死亡後禁止移動與復活。
+- 新增 24 項自動化測試。
+- 累計自動化測試：150/150 PASS。
+- Production Build：PASS。
+
+目前尚未接入 Phaser 場景。
+CHASE 與 ATTACK 僅為追擊及攻擊決策。
+實際追擊與場景整合留待 M3-D/E；
+傷害結算留待 M4。

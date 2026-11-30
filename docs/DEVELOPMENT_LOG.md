@@ -472,3 +472,25 @@ Vite Bundle 容量及 LF/CRLF 警告
 M2 正式結案以 Git 遠端 SHA 一致性為準。
 
 下一里程碑：M3 敵人 AI 與 FSM。
+
+## 2026-11-30：M3-A/B/C 敵人與 FSM
+
+基準版本：098f88e2f68bad7c5860dee359a9949e95c48fc4。
+
+完成 Enemy、EnemyStateMachine、EnemyAI。
+實作敵人生命值、狀態轉移、待機、巡邏及玩家偵測。
+
+技術驗收：
+
+- 既有測試：126/126。
+- 新增測試：24/24。
+- 累計測試：150/150 PASS。
+- Production Build：PASS。
+- Production Path Preview：PASS。
+- Development Hint Exclusion：PASS。
+
+不修改既有玩家與尋路程式。
+不新增 npm 相依套件。
+尚未整合敵人圖形與實際 A* 追擊。
+
+下一階段：M3-D/E。
