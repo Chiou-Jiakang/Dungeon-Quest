@@ -51,6 +51,8 @@ flowchart TD
 | tests/player.test.js | Player 單元測試 |
 | src/systems/MovementSystem.js | 格子移動與碰撞規則 |
 | tests/movement-system.test.js | 移動規則與整合測試 |
+| src/systems/InputSystem.js | 按鍵映射與輸入冷卻 |
+| tests/input-system.test.js | 輸入規則與移動整合測試 |
 
 ## 5. 預計新增模組
 
@@ -171,3 +173,17 @@ MovementSystem 為獨立於 Phaser 與鍵盤事件的規則層，依賴 GridMap 
 MOVE_REASONS 為不可變常數：moved、invalid-direction、dead、invalid-origin、out-of-bounds、blocked。
 只接受四方向單格位移，拒絕零位移、斜向、跳格及非整數方向。失敗時座標維持原值；非法 Player 實例拋出 TypeError。
 M1-C 所描述的碰撞責任現已由 MovementSystem 實作；Phaser 鍵盤輸入與動態畫面同步仍待 M1-E、M1-F。
+
+## M1-E InputSystem 與場景整合
+
+InputSystem 為不依賴 Phaser 的輸入規則層；DungeonScene 負責原生 keydown 註冊、呼叫 MovementSystem 與更新畫面。
+
+| 方法 | 行為 |
+| --- | --- |
+| constructor({ cooldownMs }) | 預設 150 ms，允許有限非負數值 |
+| resolveDirection(key) | 不區分大小寫，回傳獨立 dx/dy 物件或 null |
+| handleKey(key, now) | 有效且冷卻完成時回傳方向；無效或冷卻中回傳 null |
+| reset() | 清除冷卻狀態 |
+| cooldownMs | 唯讀冷卻設定 |
+
+方向共用冷卻，即使碰撞也消耗一次有效輸入；無效按鍵不改變冷卻。預設時鐘為 performance.now()。場景忽略修飾鍵組合及可編輯元素內輸入；對有效方向鍵阻止預設捲動。成功移動後透過 GridMap 轉換像素座標，同步玩家方塊、標籤和 Position 文字；失敗時顯示阻擋原因。shutdown/destroy 事件負責移除 keydown 監聽並重設輸入狀態。上述為實作設計；完整動態屬性 HUD 留待 M1-F。

@@ -340,3 +340,30 @@ Git：main，基準 ed4dcfe5b7df30f9bb34a06bc22678a8ae74a1cb，3 個預期變更
 正式建置：PASS；Exit code 0；440 ms；12 modules transformed。JavaScript 1,374.49 kB，gzip 359.73 kB；chunk 容量警告仍存在。
 MovementSystem 尚未接入 Phaser，建置結果不代表鍵盤輸入或畫面更新已驗收；本階段不包含瀏覽器移動測試。
 Git：main，基準 620aaa4bc6d718611ab059912567a783e77d1e65，兩個預期新增檔案；既有檔案 Diff Check 通過，新增檔案待 Staging 檢查。
+
+## 19. M1-E InputSystem 與場景整合驗收
+
+正式終端機驗收日期：2026-11-30。
+
+| ID | 測試項目 | 結果 |
+| --- | --- | --- |
+| M1-E01 | 預設及自訂冷卻時間 | PASS |
+| M1-E02 | 拒絕非法冷卻值 | PASS |
+| M1-E03 | WASD 方向映射 | PASS |
+| M1-E04 | 方向鍵映射 | PASS |
+| M1-E05 | 大小寫相容 | PASS |
+| M1-E06 | 忽略不支援按鍵與非字串 | PASS |
+| M1-E07 | 查詢不修改狀態且回傳獨立物件 | PASS |
+| M1-E08 | 時間零首次有效輸入 | PASS |
+| M1-E09 | 150 ms 邊界 | PASS |
+| M1-E10 | 方向與別名共用冷卻 | PASS |
+| M1-E11 | 無效按鍵不消耗或延長冷卻 | PASS |
+| M1-E12 | 非法時間不改變狀態 | PASS |
+| M1-E13 | reset 清除冷卻並保留設定 | PASS |
+| M1-E14 | 輸入實例狀態獨立 | PASS |
+| M1-E15 | 零冷卻及時間倒退 | PASS |
+| M1-E16 | 輸入、移動、碰撞與角色整合 | PASS |
+
+累計 64/64（A 6、B 12、C 14、D 16、E 16）；失敗、取消、跳過及 todo 均為 0。必要檔案 12/12、語法 11/11、四個場景 import、InputSystem default export 與 Production Build 均通過。Git 基準 b1ce017、main、三個預期變更；已追蹤檔案 diff check 通過，新檔案待暫存檢查。
+
+瀏覽器證據：場景載入、InputSystem 初始化 150 ms、玩家合法位置 (4, 5) 與圖形一致、初始角色屬性正確。操作者回報測試通過，但未取得每項手動驗收的獨立紀錄；場景重入、快速交替鍵及長按等可於 M1-G 再次逐項回歸。單元測試與正式建置不取代實際瀏覽器事件測試。

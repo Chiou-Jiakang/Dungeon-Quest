@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import { FLOOR_01, TILE_TYPES } from "../data/levels.js";
 import GridMap from "../systems/GridMap.js";
 import Player from "../entities/Player.js";
+import MovementSystem from "../systems/MovementSystem.js";
+import InputSystem from "../systems/InputSystem.js";
 
 /**
  * DungeonScene
@@ -9,6 +11,7 @@ import Player from "../entities/Player.js";
  * M1-A: 獨立關卡資料模組。
  * M1-B: 整合 GridMap 地圖管理系統。
  * M1-C: 整合 Player 角色資料與初始狀態顯示。
+ * M1-E: 整合鍵盤輸入與格子移動，並更新基本位置顯示。
  */
 export default class DungeonScene extends Phaser.Scene {
   constructor() {
@@ -66,7 +69,7 @@ export default class DungeonScene extends Phaser.Scene {
     const position = player.getPosition();
     const playerPosition = grid.toWorldPosition(position.x, position.y);
 
-    // 玩家測試圖形（目前尚未加入移動功能）。
+    // 玩家測試圖形：移動成功後同步更新圖形及標籤。
     this.playerSprite = this.add
       .rectangle(playerPosition.x, playerPosition.y, 32, 32, 0x4f9bcf)
       .setStrokeStyle(2, 0xb4e1ff);
@@ -81,7 +84,7 @@ export default class DungeonScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // 角色初始狀態：讀取 Player getter，不重複定義數值。
-    // 動態 HUD 同步將於後續階段實作。
+    // 完整動態屬性 HUD 將於 M1-F 完善。
     this.add
       .text(
         width / 2,
@@ -95,7 +98,7 @@ export default class DungeonScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    this.add
+    this.positionText = this.add
       .text(
         width / 2,
         height - 150,
@@ -109,8 +112,8 @@ export default class DungeonScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // 開發階段提示。
-    this.add
-      .text(width / 2, height - 125, "M1-C: Player Entity Initialized.", {
+    this.movementText = this.add
+      .text(width / 2, height - 125, "M1-E: Move with WASD / Arrow Keys.", {
         fontFamily: "Arial",
         fontSize: "16px",
         color: "#a8a8a8",
@@ -143,6 +146,10 @@ export default class DungeonScene extends Phaser.Scene {
       this.scene.start("MenuScene");
     });
 
+    this.movementSystem = new MovementSystem(grid);
+    this.inputSystem = new InputSystem();
+    this.bindMovementInput();
+
     console.info("[Dungeon Quest] GridMap initialized.", {
       levelId: level.id,
       width: grid.width,
@@ -162,5 +169,58 @@ export default class DungeonScene extends Phaser.Scene {
       exp: player.exp,
       alive: player.isAlive(),
     });
+    console.info("[Dungeon Quest] InputSystem initialized.", {
+      cooldownMs: this.inputSystem.cooldownMs,
+    });
+  }
+
+  bindMovementInput() {
+    // 使用原生 KeyboardEvent，保留長按重複事件；冷卻統一由 InputSystem 管理。
+    // 只在地下城場景有效，離開時解除同一個 listener。
+    const input = this.inputSystem;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
+        return;
+      const target = event.target;
+      if (
+        target?.isContentEditable ||
+        target?.closest?.('input, textarea, select, [contenteditable="true"]')
+      )
+        return;
+      if (!input.resolveDirection(event.key)) return;
+      // 即使仍在冷卻，也阻止方向鍵造成網頁捲動。
+      event.preventDefault();
+      const direction = input.handleKey(event.key);
+      if (!direction) return;
+
+      const result = this.movementSystem.tryMove(
+        this.player,
+        direction.dx,
+        direction.dy,
+      );
+      if (!result.moved) {
+        this.movementText.setText(`Blocked: ${result.reason}`);
+        return;
+      }
+
+      const position = this.player.getPosition();
+      const world = this.gridMap.toWorldPosition(position.x, position.y);
+      this.playerSprite.setPosition(world.x, world.y);
+      this.playerLabel.setPosition(world.x, world.y);
+      this.positionText.setText(
+        `Position: (${position.x}, ${position.y})  |  ${this.player.isAlive() ? "ALIVE" : "DEAD"}`,
+      );
+      this.movementText.setText("M1-E: Move with WASD / Arrow Keys.");
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("keydown", onKeyDown);
+      this.events.off("shutdown", cleanup);
+      this.events.off("destroy", cleanup);
+      input.reset();
+    };
+    this.events.once("shutdown", cleanup);
+    this.events.once("destroy", cleanup);
+    window.addEventListener("keydown", onKeyDown);
   }
 }
