@@ -19,8 +19,8 @@
 | Data | 地圖、敵人及道具配置 |
 | Persistence | 本機存檔與讀檔 |
 
-目前已實作 Presentation 層的基本場景管理，
-其餘核心系統將依里程碑逐步建立。
+目前已實作基本場景管理、地圖、角色、移動、輸入及 HUD，
+敵人、尋路、戰鬥及持久化系統將依里程碑逐步建立。
 
 ## 3. 目前場景架構
 
@@ -53,23 +53,23 @@ flowchart TD
 | tests/movement-system.test.js | 移動規則與整合測試 |
 | src/systems/InputSystem.js | 按鍵映射與輸入冷卻 |
 | tests/input-system.test.js | 輸入規則與移動整合測試 |
+| src/ui/PlayerHudState.js | 不可變角色狀態快照與狀態比較 |
+| src/ui/PlayerHUD.js | 角色資訊與動態 HP 進度條 |
+| tests/player-hud-state.test.js | HUD 狀態快照測試 |
+| tests/player-hud.test.js | HUD 顯示與生命週期測試 |
 
 ## 5. 預計新增模組
 
 | 模組 | 職責 |
 | --- | --- |
-| Player | 玩家狀態與行為 |
 | Enemy | 敵人狀態與行為 |
 | Boss | 特殊敵人與階段行為 |
-| GridMap | 地圖座標及合法性檢查 |
-| MovementSystem | 格子移動與碰撞 |
 | Pathfinding | A* 路徑搜尋 |
 | EnemyAI | FSM 與行為決策 |
 | TurnManager | 玩家與敵人的回合順序 |
 | CombatSystem | 傷害、攻擊及死亡判定 |
 | Inventory | 背包與裝備管理 |
 | SaveManager | 存檔、讀檔及資料驗證 |
-| HUD | 遊戲狀態顯示 |
 | GameOverScene | 失敗畫面 |
 | VictoryScene | 勝利畫面 |
 
@@ -187,3 +187,32 @@ InputSystem 為不依賴 Phaser 的輸入規則層；DungeonScene 負責原生 k
 | cooldownMs | 唯讀冷卻設定 |
 
 方向共用冷卻，即使碰撞也消耗一次有效輸入；無效按鍵不改變冷卻。預設時鐘為 performance.now()。場景忽略修飾鍵組合及可編輯元素內輸入；對有效方向鍵阻止預設捲動。成功移動後透過 GridMap 轉換像素座標，同步玩家方塊、標籤和 Position 文字；失敗時顯示阻擋原因。shutdown/destroy 事件負責移除 keydown 監聽並重設輸入狀態。上述為實作設計；完整動態屬性 HUD 留待 M1-F。
+
+## M1-F PlayerHUD 與狀態同步
+
+Player 為角色資料的唯一真實來源。HUD 不直接修改角色狀態。
+
+| 模組或方法 | 職責 |
+| --- | --- |
+| capturePlayerHudState(player) | 擷取不可變角色狀態快照 |
+| arePlayerHudStatesEqual(previous, current) | 比較 HUD 欄位是否變更 |
+| PlayerHUD.render(player) | 更新角色資訊及 HP 進度條 |
+| PlayerHUD.destroy() | 釋放 HUD 顯示物件，避免重複銷毀 |
+| DungeonScene.syncPlayerPresentation() | 同步玩家圖形、標籤及 HUD |
+
+資料流：
+
+Player -> PlayerHudState -> PlayerHUD -> Phaser Rendering
+
+HP 比例為 hp / maxHp。大於 50% 顯示健康色；
+大於 25% 且不超過 50% 顯示警戒色；
+25% 以下及零血量顯示危險狀態。
+
+死亡時隱藏血條填色並顯示 DEAD。
+狀態相同時略過重複 HUD 顯示更新。
+
+DungeonScene 負責協調 GridMap、Player、MovementSystem、
+InputSystem 與 PlayerHUD，並在場景退出時清理資源。
+
+開發專用 K/H 操作受 import.meta.env.DEV 控制，
+不屬於正式遊戲戰鬥機制。

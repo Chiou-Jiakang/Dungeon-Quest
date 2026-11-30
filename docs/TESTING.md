@@ -367,3 +367,65 @@ Git：main，基準 620aaa4bc6d718611ab059912567a783e77d1e65，兩個預期新�
 累計 64/64（A 6、B 12、C 14、D 16、E 16）；失敗、取消、跳過及 todo 均為 0。必要檔案 12/12、語法 11/11、四個場景 import、InputSystem default export 與 Production Build 均通過。Git 基準 b1ce017、main、三個預期變更；已追蹤檔案 diff check 通過，新檔案待暫存檢查。
 
 瀏覽器證據：場景載入、InputSystem 初始化 150 ms、玩家合法位置 (4, 5) 與圖形一致、初始角色屬性正確。操作者回報測試通過，但未取得每項手動驗收的獨立紀錄；場景重入、快速交替鍵及長按等可於 M1-G 再次逐項回歸。單元測試與正式建置不取代實際瀏覽器事件測試。
+
+## 20. M1-F PlayerHudState 與 PlayerHUD 驗收
+
+測試日期：2026-11-30。
+
+| ID | 測試項目 | 結果 |
+| --- | --- | --- |
+| M1-F01 | 預設角色狀態快照 | PASS |
+| M1-F02 | 自訂角色屬性 | PASS |
+| M1-F03 | 非法角色參數 | PASS |
+| M1-F04 | 狀態快照不可變性 | PASS |
+| M1-F05 | 玩家座標同步 | PASS |
+| M1-F06 | 傷害及 HP 比例 | PASS |
+| M1-F07 | HP 顏色門檻 | PASS |
+| M1-F08 | 治療及 HP 上限 | PASS |
+| M1-F09 | 死亡及禁止治療復活 | PASS |
+| M1-F10 | 相同狀態比較 | PASS |
+| M1-F11 | 所有 HUD 欄位比較 | PASS |
+| M1-F12 | 角色狀態獨立性 | PASS |
+| M1-F13 | 初始 HUD 欄位顯示 | PASS |
+| M1-F14 | 血條左側定位 | PASS |
+| M1-F15 | 略過相同狀態更新 | PASS |
+| M1-F16 | 傷害及血條長度 | PASS |
+| M1-F17 | 血條顏色及治療 | PASS |
+| M1-F18 | 死亡狀態及血條隱藏 | PASS |
+| M1-F19 | 自訂屬性與移動同步 | PASS |
+| M1-F20 | HUD 實例獨立性 | PASS |
+| M1-F21 | 非法輸入防護 | PASS |
+| M1-F22 | HUD 銷毀及資源釋放 | PASS |
+
+累計測試：86/86 PASS。
+
+M1-A 6、M1-B 12、M1-C 14、M1-D 16、
+M1-E 16、M1-F 22。
+
+失敗、取消、跳過及 TODO：全部為 0。
+
+正式建置：
+
+- Build Exit Code：0。
+- Build Time：504 ms。
+- Modules Transformed：16。
+- JavaScript：1,379.25 kB。
+- Gzip：361.43 kB。
+- 正式建置產物及開發模式提示排除：PASS。
+
+完整技術驗收：
+
+- 必要檔案及語法檢查：15/15。
+- 預期變更範圍：5/5。
+- 既有檔案 Diff Check：PASS。
+- Failed Checks：0。
+
+PlayerHUD 單元測試採用模擬 Phaser 顯示物件，
+不等同實際瀏覽器端對端測試。
+
+開發版及正式版瀏覽器驗收依截圖與開發者回報記錄。
+正式版提示文字消失不單獨證明所有開發事件均已移除。
+完整場景重入、快速輸入、長按及生命週期測試留待 M1-G。
+
+Vite chunk 容量警告仍存在。
+新增檔案的 Staged Diff Check 及 Git 遠端一致性待結案驗收。

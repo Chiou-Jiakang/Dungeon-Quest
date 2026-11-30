@@ -3,7 +3,8 @@ import { FLOOR_01, TILE_TYPES } from "../data/levels.js";
 import GridMap from "../systems/GridMap.js";
 import Player from "../entities/Player.js";
 import MovementSystem from "../systems/MovementSystem.js";
-import InputSystem from "../systems/InputSystem.js";
+import InputSystem from '../systems/InputSystem.js';
+import PlayerHUD from '../ui/PlayerHUD.js';
 
 /**
  * DungeonScene
@@ -24,7 +25,7 @@ export default class DungeonScene extends Phaser.Scene {
 
     const level = FLOOR_01;
     const offsetX = (width - level.width * level.tileSize) / 2;
-    const offsetY = 100;
+    const offsetY = Math.min(100, height - level.height * level.tileSize - 204);
 
     // 建立獨立地圖管理物件。
     this.gridMap = new GridMap(level, { offsetX, offsetY });
@@ -83,37 +84,21 @@ export default class DungeonScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // 角色初始狀態：讀取 Player getter，不重複定義數值。
-    // 完整動態屬性 HUD 將於 M1-F 完善。
-    this.add
-      .text(
-        width / 2,
-        height - 175,
-        `LV ${player.level}  |  HP ${player.hp}/${player.maxHp}  |  ATK ${player.attack}  |  DEF ${player.defense}  |  EXP ${player.exp}`,
-        {
-          fontFamily: "Arial",
-          fontSize: "18px",
-          color: "#dce9e0",
-        },
-      )
-      .setOrigin(0.5);
+    this.playerHUD = new PlayerHUD(this, {
+      x: (width - 420) / 2,
+      y: offsetY + grid.height * grid.tileSize + 12,
+      width: 420
+    });
 
-    this.positionText = this.add
-      .text(
-        width / 2,
-        height - 150,
-        `Position: (${position.x}, ${position.y})  |  ${player.isAlive() ? "ALIVE" : "DEAD"}`,
-        {
-          fontFamily: "Arial",
-          fontSize: "16px",
-          color: "#a8c7e0",
-        },
-      )
-      .setOrigin(0.5);
+    this.playerHUD.render(player);
+
+    this.movementHint = import.meta.env.DEV
+      ? 'WASD / Arrows | DEV: K -25 HP / H +25 HP'
+      : 'Move with WASD / Arrow Keys.';
 
     // 開發階段提示。
     this.movementText = this.add
-      .text(width / 2, height - 125, "M1-E: Move with WASD / Arrow Keys.", {
+      .text(width / 2, height - 100, this.movementHint, {
         fontFamily: "Arial",
         fontSize: "16px",
         color: "#a8a8a8",
@@ -174,6 +159,31 @@ export default class DungeonScene extends Phaser.Scene {
     });
   }
 
+  update() {
+    this.syncPlayerPresentation();
+  }
+
+  syncPlayerPresentation() {
+    if (!this.playerHUD) return;
+
+    const { x, y } = this.player.getPosition();
+    const world = this.gridMap.toWorldPosition(x, y);
+
+    if (world) {
+      if (this.playerSprite.x !== world.x ||
+          this.playerSprite.y !== world.y) {
+        this.playerSprite.setPosition(world.x, world.y);
+      }
+
+      if (this.playerLabel.x !== world.x ||
+          this.playerLabel.y !== world.y) {
+        this.playerLabel.setPosition(world.x, world.y);
+      }
+    }
+
+    this.playerHUD.render(this.player);
+  }
+
   bindMovementInput() {
     // 使用原生 KeyboardEvent，保留長按重複事件；冷卻統一由 InputSystem 管理。
     // 只在地下城場景有效，離開時解除同一個 listener。
@@ -187,6 +197,21 @@ export default class DungeonScene extends Phaser.Scene {
         target?.closest?.('input, textarea, select, [contenteditable="true"]')
       )
         return;
+      const key = event.key.toLowerCase();
+
+      if (import.meta.env.DEV && (key === 'k' || key === 'h')) {
+        event.preventDefault();
+
+        if (!event.repeat) {
+          if (key === 'k') this.player.takeDamage(25);
+          else this.player.heal(25);
+
+          this.syncPlayerPresentation();
+        }
+
+        return;
+      }
+
       if (!input.resolveDirection(event.key)) return;
       // 即使仍在冷卻，也阻止方向鍵造成網頁捲動。
       event.preventDefault();
@@ -203,14 +228,8 @@ export default class DungeonScene extends Phaser.Scene {
         return;
       }
 
-      const position = this.player.getPosition();
-      const world = this.gridMap.toWorldPosition(position.x, position.y);
-      this.playerSprite.setPosition(world.x, world.y);
-      this.playerLabel.setPosition(world.x, world.y);
-      this.positionText.setText(
-        `Position: (${position.x}, ${position.y})  |  ${this.player.isAlive() ? "ALIVE" : "DEAD"}`,
-      );
-      this.movementText.setText("M1-E: Move with WASD / Arrow Keys.");
+      this.syncPlayerPresentation();
+      this.movementText.setText(this.movementHint);
     };
 
     const cleanup = () => {
@@ -218,6 +237,8 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+      this.playerHUD?.destroy();
+      this.playerHUD = null;
     };
     this.events.once("shutdown", cleanup);
     this.events.once("destroy", cleanup);
