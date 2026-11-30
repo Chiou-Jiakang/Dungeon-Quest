@@ -20,7 +20,7 @@
 | Persistence | 本機存檔與讀檔 |
 
 目前已實作基本場景管理、地圖、角色、移動、輸入及 HUD，
-敵人、尋路、戰鬥及持久化系統將依里程碑逐步建立。
+獨立 A* 尋路核心已實作；尋路視覺化、敵人、戰鬥及持久化系統將逐步建立。
 
 ## 3. 目前場景架構
 
@@ -58,6 +58,8 @@ flowchart TD
 | tests/player-hud-state.test.js | HUD 狀態快照測試 |
 | tests/player-hud.test.js | HUD 顯示與生命週期測試 |
 | tests/m1-integration.test.js | M1 跨模組與場景整合回歸測試 |
+| src/systems/PathfindingSystem.js | A* 最短路徑搜尋與優先佇列 |
+| tests/pathfinding-system.test.js | 尋路單元測試與 BFS 最短路徑比對 |
 
 ## 5. 預計新增模組
 
@@ -65,7 +67,6 @@ flowchart TD
 | --- | --- |
 | Enemy | 敵人狀態與行為 |
 | Boss | 特殊敵人與階段行為 |
-| Pathfinding | A* 路徑搜尋 |
 | EnemyAI | FSM 與行為決策 |
 | TurnManager | 玩家與敵人的回合順序 |
 | CombatSystem | 傷害、攻擊及死亡判定 |
@@ -256,3 +257,34 @@ M2 將建立獨立 A* 尋路模組，
 
 尋路核心應與 Phaser 渲染分離，
 以便獨立測試及供後續敵人 AI 使用。
+
+## M2-A/B 尋路系統架構
+
+PathfindingSystem 依賴 GridMap，
+不依賴 Phaser 或畫面座標。
+
+主要介面：
+
+- new PathfindingSystem(grid)
+- manhattanDistance(a, b)
+- findPath(start, goal)
+
+findPath 回傳包含起點及終點的新路徑陣列。
+無合法路徑時回傳 null。
+
+A* 評估公式：f(n) = g(n) + h(n)。
+
+g 為實際移動成本，h 為 Manhattan Distance。
+
+使用 Binary Min-Heap 管理候選節點，
+優先比較 f、h 及插入順序。
+
+最佳成本紀錄用於排除較差路徑及過期節點。
+父節點鏈用於重建最短路徑。
+
+目前限制：
+
+- 四方向移動。
+- 每次合法移動成本為 1。
+- 不支援加權地形及動態敵人佔位。
+- 尚未與 Phaser 場景整合。

@@ -399,3 +399,36 @@ M1 結案版本以 Git Commit、Push 及遠端 SHA
 一致性驗收結果為準。
 
 下一里程碑：M2 A* 尋路演算法。
+
+## 2026-11-30：M2-A/B A* 尋路核心
+
+基準版本：f217f6a36c6fa154e1bba298c199651a6b2fd865。
+
+完成項目：
+
+- 建立 PathfindingSystem.js。
+- 建立 pathfinding-system.test.js。
+- 自行實作 A*、Manhattan Distance 及 Binary Min-Heap。
+- 完成路徑重建、障礙物迴避與非法端點處理。
+- 使用 BFS 進行最短路徑獨立驗證。
+- 改用 PowerShell 直接寫入，排除下載及檔案路徑問題。
+
+本機技術驗收：
+
+- 既有測試：98/98 PASS。
+- 新增尋路測試：16/16 PASS。
+- 累計測試：114/114 PASS。
+- 第一層 1,444 組起終點驗證通過。
+- 20 張固定種子地圖驗證通過。
+- Production Build：675 ms，PASS。
+- Production Output：PASS。
+- Failed Checks：0。
+- 預期程式及測試變更：2/2。
+
+本階段不修改 M1 核心程式，
+亦未新增 npm 相依套件。
+
+Vite Bundle 容量警告仍存在。
+目前 A* 尚未接入遊戲畫面。
+
+下一階段：M2-C 尋路視覺化與場景整合。

@@ -495,3 +495,40 @@ Development Hint Exclusion：PASS。
 
 M1 既定技術驗收通過。
 下一階段為 M2 尋路演算法開發。
+
+## M2-A/B A* 尋路核心驗收
+
+| ID | 測試項目 | 結果 |
+| --- | --- | --- |
+| M2-AB01 | 建構子參數防護 | PASS |
+| M2-AB02 | Manhattan Distance | PASS |
+| M2-AB03 | 非法啟發函數座標 | PASS |
+| M2-AB04 | 起點等於終點 | PASS |
+| M2-AB05 | 鄰接格尋路 | PASS |
+| M2-AB06 | 水平最短路徑 | PASS |
+| M2-AB07 | 垂直最短路徑 | PASS |
+| M2-AB08 | 障礙物繞行 | PASS |
+| M2-AB09 | 無路徑處理 | PASS |
+| M2-AB10 | 牆壁端點 | PASS |
+| M2-AB11 | 非法端點 | PASS |
+| M2-AB12 | 禁止斜向移動 | PASS |
+| M2-AB13 | 同成本路徑確定性 | PASS |
+| M2-AB14 | 輸入與結果隔離 | PASS |
+| M2-AB15 | 第一層全部 1,444 組起終點 BFS 比對 | PASS |
+| M2-AB16 | 20 張固定種子地圖 BFS 比對 | PASS |
+
+既有回歸測試：98/98。
+新增尋路測試：16/16。
+累計自動化測試：114/114 PASS。
+
+Fail、Cancelled、Skipped、TODO：全部為 0。
+
+本次完整測試時間：283.3659 ms。
+Production Build：675 ms，PASS。
+Production Output：PASS。
+
+BFS 作為獨立最短距離參考實作，
+驗證 A* 路徑的合法性與最短成本。
+
+目前僅完成尋路核心的自動化驗收，
+Phaser 場景及瀏覽器尋路視覺化測試留待 M2-C。

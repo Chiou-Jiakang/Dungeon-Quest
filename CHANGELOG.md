@@ -11,6 +11,10 @@
 
 ### Added
 
+- M2-A/B：新增 PathfindingSystem 獨立 A* 尋路模組。
+- 新增 Manhattan Distance、Binary Min-Heap 及路徑重建。
+- 新增 16 項尋路測試，包括 BFS 最短路徑比對。
+
 - M1-F：新增 PlayerHudState 狀態快照及 PlayerHUD 顯示模組。
 - 新增動態 HP 進度條、角色屬性、座標及存活狀態同步。
 - 新增開發模式專用傷害與治療測試按鍵。
@@ -51,6 +55,11 @@
 - 採用 Phaser Scale.FIT 等比例縮放。
 
 ### Verified
+
+- M2-A/B：尋路測試 16/16，累計自動化測試 114/114。
+- 第一層 1,444 組起終點及 20 張固定種子地圖驗證通過。
+- Production Build 與正式建置產物檢查通過。
+- 尋路核心尚未接入 Phaser 遊戲場景。
 
 - M1-H：完成 M1 整體技術與文件驗收。
 - 最終自動化回歸測試 98/98 通過。
