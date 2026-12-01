@@ -167,6 +167,52 @@ export default class EnemyTurnSystem {
       playerAction = 'move';
     }
 
+    return this.#finishTurn(
+      result, playerAction, progression,
+      combatEvents, enemyActions
+    );
+  }
+
+  tryInventoryAction(id) {
+    this.#validatePositions();
+
+    const player = this.#player;
+    const from = player.getPosition();
+    const inventoryAction = player.useItem(id);
+
+    const result = {
+      moved: false,
+      reason: inventoryAction.ok
+        ? inventoryAction.action
+        : inventoryAction.reason,
+      from,
+      to: { ...from }
+    };
+
+    if (!inventoryAction.ok) {
+      return {
+        ...result,
+        playerAction: 'invalid',
+        turn: this.#turn,
+        enemyActions: [],
+        combatEvents: [],
+        progression: null,
+        inventoryAction
+      };
+    }
+
+    return this.#finishTurn(
+      result, 'item', null,
+      [], [], inventoryAction
+    );
+  }
+
+  #finishTurn(
+    result, playerAction, progression,
+    combatEvents, enemyActions,
+    inventoryAction = null
+  ) {
+    const player = this.#player;
     this.#turn++;
 
     for (const enemy of this.#enemies) {
@@ -211,7 +257,8 @@ export default class EnemyTurnSystem {
       turn: this.#turn,
       enemyActions,
       combatEvents,
-      progression
+      progression,
+      ...(inventoryAction ? { inventoryAction } : {})
     };
   }
 }

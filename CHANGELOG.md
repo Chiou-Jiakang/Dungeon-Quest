@@ -228,3 +228,30 @@ M5-A/B/C 瀏覽器驗收：操作者確認 6/6 PASS。
 - 瀏覽器人工驗收：6/6 PASS。
 - 正式版建置：PASS。
 - 角色成長子階段完成。
+
+## M5-D/E/F Inventory and Equipment
+
+### Added
+
+- Item database and inventory capacity.
+- Stackable consumables and atomic inventory updates.
+- Health potion, sword and armor.
+- Effective equipment stats.
+- Inventory panel and keyboard controls.
+- 18 new inventory and integration tests.
+
+### Verified
+
+- Automated tests: 224/224 PASS.
+- Production Build: PASS.
+
+M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待 M8。
+
+### M5 Final Verification
+
+- Character progression and inventory completed.
+- Automated tests: 224/224 PASS.
+- Production Build: PASS.
+- Inventory browser smoke tests: 3/3 PASS.
+- M5 milestones: 6/6 completed.
+- Next milestone: M6 Dungeon Floors and Boss.

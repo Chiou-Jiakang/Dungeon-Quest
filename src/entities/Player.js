@@ -1,3 +1,5 @@
+import Inventory from '../systems/Inventory.js';
+import { getItem } from '../data/items.js';
 /**
  * Dungeon Quest - Player (M1-C)
  * 玩家資料與基本狀態，不依賴 Phaser。
@@ -19,6 +21,11 @@ export default class Player {
   #defense;
   #level;
   #exp;
+  #inventory = new Inventory(12);
+  #equipment = {
+    weapon: null,
+    armor: null
+  };
 
   constructor({
     x = 1,
@@ -52,10 +59,95 @@ export default class Player {
     return this.#maxHp;
   }
   get attack() {
-    return this.#attack;
+    return this.#attack +
+      (this.#equipment.weapon
+        ? getItem(this.#equipment.weapon).attack : 0);
   }
   get defense() {
-    return this.#defense;
+    return this.#defense +
+      (this.#equipment.armor
+        ? getItem(this.#equipment.armor).defense : 0);
+  }
+
+  get inventory() {
+    return this.#inventory;
+  }
+
+  get equipment() {
+    return Object.freeze({ ...this.#equipment });
+  }
+
+  useItem(id) {
+    const item = getItem(id);
+
+    const fail = reason => Object.freeze({
+      ok: false,
+      reason,
+      id
+    });
+
+    const success = (action, extra = {}) => Object.freeze({
+      ok: true,
+      action,
+      id,
+      ...extra
+    });
+
+    if (!this.isAlive()) return fail('dead');
+
+    if (item.type === 'consumable') {
+      if (this.#inventory.count(id) === 0) {
+        return fail('missing-item');
+      }
+
+      if (this.#hp === this.#maxHp) {
+        return fail('full-hp');
+      }
+
+      if (!this.#inventory.remove(id)) {
+        return fail('missing-item');
+      }
+
+      return success('used', {
+        healed: this.heal(item.healing)
+      });
+    }
+
+    const slot = item.slot;
+
+    if (this.#equipment[slot] === id) {
+      if (!this.#inventory.add(id)) {
+        return fail('inventory-full');
+      }
+
+      this.#equipment[slot] = null;
+      return success('unequipped');
+    }
+
+    if (this.#equipment[slot] !== null) {
+      return fail('slot-occupied');
+    }
+
+    if (this.#inventory.count(id) === 0) {
+      return fail('missing-item');
+    }
+
+    requireInteger(
+      this.#attack + item.attack,
+      'effective attack'
+    );
+
+    requireInteger(
+      this.#defense + item.defense,
+      'effective defense'
+    );
+
+    if (!this.#inventory.remove(id)) {
+      return fail('missing-item');
+    }
+
+    this.#equipment[slot] = id;
+    return success('equipped');
   }
   get level() {
     return this.#level;
@@ -130,6 +222,17 @@ export default class Player {
     const defense = requireInteger(
       Number(BigInt(this.#defense) + 2n * levels),
       "defense"
+    );
+
+    // Preserve safe effective stats after level-up.
+    requireInteger(
+      attack + (this.attack - this.#attack),
+      'effective attack'
+    );
+
+    requireInteger(
+      defense + (this.defense - this.#defense),
+      'effective defense'
     );
 
     this.#level = level;

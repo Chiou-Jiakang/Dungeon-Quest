@@ -9,6 +9,7 @@ import InputSystem from '../systems/InputSystem.js';
 import PlayerHUD from '../ui/PlayerHUD.js';
 import PathPreview from '../ui/PathPreview.js';
 import CombatPresentation from '../ui/CombatPresentation.js';
+import InventoryView from '../ui/InventoryView.js';
 
 /**
  * DungeonScene
@@ -74,6 +75,11 @@ export default class DungeonScene extends Phaser.Scene {
     // 每次進入地下城都建立新的玩家物件；存檔機制留待後續。
     this.player = new Player({ x: start.x, y: start.y });
     const player = this.player;
+
+    // M5 starter items; reset on a new run.
+    player.inventory.add('potion', 3);
+    player.inventory.add('sword');
+    player.inventory.add('armor');
     const position = player.getPosition();
     const playerPosition = grid.toWorldPosition(position.x, position.y);
 
@@ -190,6 +196,12 @@ export default class DungeonScene extends Phaser.Scene {
       this, grid, player, enemies
     );
 
+    this.inventoryView = new InventoryView(
+      this, id => this.handleInventoryAction(id)
+    );
+
+    this.inventoryView.render(player);
+
     this.inputSystem = new InputSystem();
     this.bindMovementInput();
 
@@ -242,6 +254,7 @@ export default class DungeonScene extends Phaser.Scene {
 
     this.playerHUD.render(this.player);
     this.pathPreview?.sync();
+    this.inventoryView?.render(this.player);
 
     for (const view of this.enemyViews ?? []) {
       view.render();
@@ -252,6 +265,44 @@ export default class DungeonScene extends Phaser.Scene {
         this.enemyTurnSystem?.turn ?? 0
       );
     }
+  }
+
+  handleInventoryAction(id) {
+    if (!this.enemyTurnSystem || !this.player.isAlive()) {
+      return null;
+    }
+
+    const result = this.enemyTurnSystem
+      .tryInventoryAction(id);
+
+    const action = result.inventoryAction;
+
+    if (!action.ok) {
+      this.movementText.setText(
+        `Item blocked: ${action.reason}`
+      );
+      return result;
+    }
+
+    this.combatPresentation?.record(result);
+    this.syncPlayerPresentation();
+
+    let message = action.action === 'used'
+      ? `Potion: restored ${action.healed} HP`
+      : `Item: ${id} ${action.action}`;
+
+    const damage = result.combatEvents.reduce(
+      (sum, hit) =>
+        sum + (hit.defenderId === 'player'
+          ? hit.damage : 0),
+      0
+    );
+
+    if (damage > 0) message += ` | took ${damage}`;
+    if (!this.player.isAlive()) message += ' | DEAD';
+
+    this.movementText.setText(message);
+    return result;
   }
 
   bindMovementInput() {
@@ -268,6 +319,22 @@ export default class DungeonScene extends Phaser.Scene {
       )
         return;
       const key = event.key.toLowerCase();
+
+      const itemId = {
+        '1': 'potion',
+        '2': 'sword',
+        '3': 'armor'
+      };
+
+      if (Object.hasOwn(itemId, key)) {
+        event.preventDefault();
+
+        if (!event.repeat) {
+          this.handleInventoryAction(itemId[key]);
+        }
+
+        return;
+      }
 
       if (import.meta.env.DEV && (key === 'k' || key === 'h')) {
         event.preventDefault();
@@ -340,6 +407,9 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+
+      this.inventoryView?.destroy();
+      this.inventoryView = null;
 
       this.combatPresentation?.destroy();
       this.combatPresentation = null;

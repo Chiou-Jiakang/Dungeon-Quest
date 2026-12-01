@@ -1099,3 +1099,98 @@ test('M5-ABC12: level-up synchronizes HUD and restart resets growth', t => {
   assert.equal(scene.player.defense, 5);
   assert.equal(scene.enemyTurnSystem.turn, 0);
 });
+
+test('M5-DEF16: starter inventory and equipment synchronize HUD', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  assert.equal(scene.player.inventory.count('potion'), 3);
+  assert.equal(scene.player.inventory.usedSlots, 3);
+  assert.equal(text('Slots:').text, 'Slots: 3 / 12');
+
+  key('2', 0);
+
+  assert.equal(scene.player.attack, 15);
+  assert.equal(scene.player.equipment.weapon, 'sword');
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+  assert.equal(
+    text('ATK ').text,
+    'ATK 15 | DEF 5 | EXP 0'
+  );
+
+  key('3', 150);
+
+  assert.equal(scene.player.defense, 8);
+  assert.equal(scene.player.inventory.usedSlots, 1);
+  assert.equal(scene.enemyTurnSystem.turn, 2);
+  assert.equal(
+    text('ATK ').text,
+    'ATK 15 | DEF 8 | EXP 0'
+  );
+});
+
+test('M5-DEF17: potion input ignores repeat and dead player', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.takeDamage(50);
+
+  key('1', 0);
+
+  assert.equal(scene.player.hp, 80);
+  assert.equal(scene.player.inventory.count('potion'), 2);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+  assert.equal(text('HP ').text, 'HP 80 / 100');
+
+  key('1', 150, { repeat: true });
+
+  assert.equal(scene.player.inventory.count('potion'), 2);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+
+  scene.player.takeDamage(scene.player.hp);
+  scene.update();
+
+  key('1', 300);
+
+  assert.equal(scene.player.hp, 0);
+  assert.equal(scene.player.inventory.count('potion'), 2);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+});
+
+test('M5-DEF18: inventory buttons and scene cleanup are integrated', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, keyboard } = f;
+
+  const oldView = scene.inventoryView;
+  const oldPlayer = scene.player;
+
+  const swordButton = scene.items.find(
+    item => item.width === 156 &&
+      item.y === 372 &&
+      item.listenerCount('pointerup') === 1
+  );
+
+  assert.ok(swordButton);
+
+  swordButton.emit('pointerup');
+
+  assert.equal(oldPlayer.attack, 15);
+
+  scene.events.emit('shutdown');
+  scene.events.emit('destroy');
+
+  assert.equal(scene.inventoryView, null);
+  assert.equal(swordButton.destroyCount, 1);
+  assert.equal(swordButton.listenerCount('pointerup'), 0);
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+
+  assert.equal(oldView.render(oldPlayer), false);
+
+  f.create();
+
+  assert.equal(scene.player.attack, 10);
+  assert.equal(scene.player.defense, 5);
+  assert.equal(scene.player.inventory.usedSlots, 3);
+  assert.equal(scene.player.inventory.count('potion'), 3);
+  assert.equal(scene.player.equipment.weapon, null);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+});

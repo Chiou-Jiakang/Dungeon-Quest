@@ -481,3 +481,35 @@ DungeonScene 與 PlayerHUD 負責畫面同步。
 
 下一階段新增背包及裝備模組。
 既有經驗值、戰鬥及場景生命週期機制應予保留。
+
+## M5-D/E/F 背包架構
+
+items.js 集中管理不可變道具定義。
+
+Inventory 負責容量、堆疊、數量驗證及原子化新增與移除。
+
+Player 持有獨立背包及裝備欄位。
+基礎角色屬性與裝備加成分離。
+attack、defense getter 回傳實際有效屬性。
+
+EnemyTurnSystem 統一結算成功的道具行動及敵人回合。
+失敗行動不消耗回合。
+鍵盤道具操作忽略長按重複事件。
+
+InventoryView 負責背包與裝備呈現。
+DungeonScene 負責輸入、狀態同步與資源清理。
+
+目前每個裝備欄位僅有一種裝備。
+道具取得、樓層間狀態延續及存檔留待後續。
+
+M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待 M8。
+
+### M5 架構驗收結論
+
+Player 持有角色狀態、背包及裝備。
+Inventory 管理道具數量、容量及堆疊。
+EnemyTurnSystem 統一處理有效行動及敵人回合。
+InventoryView 與 PlayerHUD 負責呈現即時狀態。
+
+已完成 M5 既定功能與精簡操作驗收。
+跨樓層角色狀態延續留待 M6 實作。
