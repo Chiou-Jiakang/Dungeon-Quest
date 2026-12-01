@@ -1,4 +1,8 @@
 import { isBoss, bossPhase } from '../data/bossRules.js';
+import {
+  VISUAL_COLORS,
+  createActorTrim
+} from './VisualTheme.js';
 
 const COLORS = Object.freeze({
   IDLE: 0x80858e,
@@ -21,7 +25,18 @@ export default class EnemyView {
 
     this.body = scene.add
       .rectangle(0, 0, 26, 26, COLORS.IDLE)
-      .setStrokeStyle(2, 0xf0b0a0);
+      .setStrokeStyle(
+        2,
+        isBoss(enemy) ? 0xffd36c : 0xf0b0a0
+      );
+
+    this.trim = createActorTrim(
+      scene,
+      isBoss(enemy)
+        ? VISUAL_COLORS.bossTrim
+        : VISUAL_COLORS.enemyTrim,
+      10
+    );
 
     this.label = scene.add
       .text(0, 0, isBoss(enemy) ? 'B' : `E${index}`, {
@@ -86,6 +101,9 @@ export default class EnemyView {
     this.body.setPosition(world.x, world.y);
     this.label.setPosition(world.x, world.y);
 
+    this.trim.move(world.x, world.y);
+    this.trim.setVisible(alive);
+
     this.status.setPosition(
       world.x, world.y - 18
     );
@@ -121,6 +139,7 @@ export default class EnemyView {
     if (this.#disposed) return;
 
     this.#disposed = true;
+    this.trim.destroy();
 
     for (const item of this.#items) {
       item.destroy();

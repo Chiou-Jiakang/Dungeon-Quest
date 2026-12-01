@@ -195,7 +195,7 @@ export default class MenuScene extends Phaser.Scene {
       [171, 'WASD / Arrow Keys: Move and Attack'],
       [194, '1: Potion   2: Sword   3: Armor'],
       [217, 'C: Collect Loot   E: Next Floor'],
-      [245, 'Automatic floor checkpoints']
+      [245, 'M: Sound On / Off | Automatic floor checkpoints']
     ]) {
       this.add.text(x, y + offset, label, {
         fontFamily: 'Arial',

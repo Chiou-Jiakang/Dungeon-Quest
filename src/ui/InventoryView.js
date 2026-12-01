@@ -1,9 +1,14 @@
 import { getItem } from '../data/items.js';
+import {
+  ITEM_COLORS,
+  createItemIcon
+} from './VisualTheme.js';
 
 export default class InventoryView {
   #objects = [];
   #handlers = [];
   #slots = [];
+  #icons = [];
   #count;
   #weapon;
   #armor;
@@ -48,7 +53,11 @@ export default class InventoryView {
 
       rect(cx, cy, 44, 28, 0x282c35, 0x424650);
 
-      const label = text(cx, cy, '-', 11)
+      this.#icons.push(
+        createItemIcon(scene, cx - 16, cy)
+      );
+
+      const label = text(cx + 5, cy, '-', 10)
         .setOrigin(0.5);
 
       this.#slots.push(label);
@@ -97,6 +106,14 @@ export default class InventoryView {
     this.#slots.forEach((label, index) => {
       const slot = slots[index];
 
+      this.#icons[index].render(slot?.id ?? null);
+
+      label.setColor(
+        slot
+          ? ITEM_COLORS[slot.id] ?? '#ead6ac'
+          : '#ead6ac'
+      );
+
       label.setText(slot
         ? `${getItem(slot.id).short} x${slot.quantity}`
         : '-'
@@ -132,6 +149,11 @@ export default class InventoryView {
       item.destroy();
     }
 
+    for (const icon of this.#icons) {
+      icon.destroy();
+    }
+
+    this.#icons = [];
     this.#handlers = [];
     this.#objects = [];
     this.#slots = [];

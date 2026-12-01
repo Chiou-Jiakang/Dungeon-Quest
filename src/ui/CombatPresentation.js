@@ -1,4 +1,5 @@
 import { isBoss } from '../data/bossRules.js';
+import { chooseCombatCue } from '../systems/AudioEffects.js';
 
 const MAX_LOG_ENTRIES = 5;
 const MAX_EFFECTS = 12;
@@ -88,6 +89,12 @@ export default class CombatPresentation {
     }
 
     this.#lastTurn = result.turn;
+
+    const cue = chooseCombatCue(result);
+
+    if (cue) {
+      this.#scene.soundEffects?.play(cue);
+    }
 
     for (const hit of result.combatEvents) {
       const attacker = this.#names.get(hit.attackerId)
@@ -212,6 +219,10 @@ export default class CombatPresentation {
 
     this.#gameOver = !won;
     this.#victory = won;
+
+    this.#scene.soundEffects?.play(
+      won ? 'victory' : 'death'
+    );
 
     const scene = this.#scene;
     const x = scene.scale.width / 2;

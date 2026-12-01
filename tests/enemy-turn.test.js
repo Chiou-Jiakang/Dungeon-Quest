@@ -1977,3 +1977,106 @@ test('M7-CD12: unavailable menu storage fails safely', t => {
   assert.equal(f.transitions.length, 1);
   assert.equal(f.transitions[0].data.mode, 'new');
 });
+
+
+test('M7-EF11: mute key changes presentation without consuming a turn', t => {
+  const f = fixture(t, ProdScene);
+
+  const initial = f.scene.soundEffects.enabled;
+  const turn = f.scene.enemyTurnSystem.turn;
+
+  try {
+    assert.equal(f.key('m', 0).prevented, true);
+
+    assert.equal(
+      f.scene.soundEffects.enabled, !initial
+    );
+
+    assert.equal(
+      f.scene.soundText.text,
+      initial ? 'SFX: OFF [M]' : 'SFX: ON [M]'
+    );
+
+    f.key('m', 1, { repeat: true });
+
+    assert.equal(
+      f.scene.soundEffects.enabled, !initial
+    );
+
+    assert.equal(
+      f.scene.enemyTurnSystem.turn, turn
+    );
+  } finally {
+    if (f.scene.soundEffects.enabled !== initial) {
+      f.scene.soundEffects.toggle();
+    }
+  }
+});
+
+test('M7-EF12: player decoration follows movement and cleans up', t => {
+  const f = fixture(t, ProdScene);
+
+  const parts = f.scene.items.filter(item =>
+    item.fill === 0xa5d8ff &&
+    item.width === 3 &&
+    item.height === 3
+  );
+
+  assert.equal(parts.length, 4);
+
+  f.scene.player.setPosition(2, 1);
+  f.scene.update();
+
+  const world = f.scene.gridMap.toWorldPosition(2, 1);
+
+  assert.deepEqual(
+    parts.map(item => [item.x, item.y]),
+    [
+      [world.x - 12, world.y - 12],
+      [world.x + 12, world.y - 12],
+      [world.x - 12, world.y + 12],
+      [world.x + 12, world.y + 12]
+    ]
+  );
+
+  f.scene.events.emit('shutdown');
+  f.scene.events.emit('destroy');
+
+  assert.ok(parts.every(item => item.destroyCount === 1));
+
+  assert.equal(f.scene.playerTrim, null);
+  assert.equal(f.scene.soundEffects, null);
+});
+
+test('M7-EF13: combat equipment and death produce appropriate cues', t => {
+  const f = fixture(t, ProdScene);
+
+  const cues = [];
+
+  f.scene.soundEffects.play = name => {
+    cues.push(name);
+    return true;
+  };
+
+  f.scene.player.setPosition(7, 5);
+  f.scene.update();
+
+  f.key('d', 0);
+
+  assert.ok(cues.some(name =>
+    ['attack', 'clash', 'level'].includes(name)
+  ));
+
+  f.scene.handleInventoryAction('sword');
+
+  assert.ok(cues.includes('equip'));
+
+  f.scene.player.takeDamage(f.scene.player.hp);
+
+  f.scene.update();
+  f.scene.update();
+
+  assert.equal(
+    cues.filter(name => name === 'death').length, 1
+  );
+});

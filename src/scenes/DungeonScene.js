@@ -16,6 +16,12 @@ import PathPreview from '../ui/PathPreview.js';
 import CombatPresentation from '../ui/CombatPresentation.js';
 import InventoryView from '../ui/InventoryView.js';
 import FloorLoot from '../systems/FloorLoot.js';
+import AudioEffects from '../systems/AudioEffects.js';
+import {
+  VISUAL_COLORS,
+  drawTileDetails,
+  createActorTrim
+} from '../ui/VisualTheme.js';
 import {
   getBrowserStorage,
   writeCheckpoint,
@@ -38,6 +44,8 @@ export default class DungeonScene extends Phaser.Scene {
   create(data = {}) {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor("#101218");
+
+    this.soundEffects = new AudioEffects();
 
     const pending = this.pendingFloor ?? null;
     const resumed = !pending &&
@@ -84,7 +92,11 @@ export default class DungeonScene extends Phaser.Scene {
       for (let x = 0; x < grid.width; x++) {
         const tile = grid.getTile(x, y);
         const position = grid.toWorldPosition(x, y);
-        const color = tile === TILE_TYPES.WALL ? 0x525661 : 0x282c35;
+        const wall = tile === TILE_TYPES.WALL;
+
+        const color = wall
+          ? VISUAL_COLORS.wall
+          : VISUAL_COLORS.floor;
 
         tiles[y][x] = this.add
           .rectangle(
@@ -95,6 +107,10 @@ export default class DungeonScene extends Phaser.Scene {
             color,
           )
           .setStrokeStyle(1, 0x15171c);
+
+        drawTileDetails(
+          this, position, grid.tileSize, wall, x, y
+        );
       }
     }
 
@@ -136,8 +152,20 @@ export default class DungeonScene extends Phaser.Scene {
 
     // 玩家測試圖形：移動成功後同步更新圖形及標籤。
     this.playerSprite = this.add
-      .rectangle(playerPosition.x, playerPosition.y, 32, 32, 0x4f9bcf)
+      .rectangle(
+        playerPosition.x,
+        playerPosition.y,
+        32, 32, VISUAL_COLORS.player
+      )
       .setStrokeStyle(2, 0xb4e1ff);
+
+    this.playerTrim = createActorTrim(
+      this, VISUAL_COLORS.playerTrim, 12
+    );
+
+    this.playerTrim.move(
+      playerPosition.x, playerPosition.y
+    );
 
     this.playerLabel = this.add
       .text(playerPosition.x, playerPosition.y, "P", {
@@ -272,6 +300,18 @@ export default class DungeonScene extends Phaser.Scene {
       }
     ).setOrigin(1, 0.5);
 
+    this.soundText = this.add.text(
+      20, 38,
+      this.soundEffects.enabled
+        ? 'SFX: ON [M]'
+        : 'SFX: OFF [M]',
+      {
+        fontFamily: 'Arial',
+        fontSize: '13px',
+        color: '#ead6ac'
+      }
+    ).setOrigin(0, 0.5);
+
     console.info("[Dungeon Quest] GridMap initialized.", {
       levelId: level.id,
       width: grid.width,
@@ -311,6 +351,7 @@ export default class DungeonScene extends Phaser.Scene {
       if (this.playerSprite.x !== world.x ||
           this.playerSprite.y !== world.y) {
         this.playerSprite.setPosition(world.x, world.y);
+        this.playerTrim?.move(world.x, world.y);
       }
 
       if (this.playerLabel.x !== world.x ||
@@ -382,6 +423,10 @@ export default class DungeonScene extends Phaser.Scene {
       );
       return result;
     }
+
+    this.soundEffects?.play(
+      action.action === 'used' ? 'potion' : 'equip'
+    );
 
     this.combatPresentation?.record(result);
     this.syncPlayerPresentation();
@@ -469,6 +514,7 @@ export default class DungeonScene extends Phaser.Scene {
     const result = this.floorLoot.collect(this.player);
 
     if (result.ok) {
+      this.soundEffects?.play('loot');
       this.renderLoot();
       this.syncPlayerPresentation();
       this.movementText.setText(
@@ -541,9 +587,23 @@ export default class DungeonScene extends Phaser.Scene {
         target?.closest?.('input, textarea, select, [contenteditable="true"]')
       )
         return;
-      if (this.runWon || this.floorTransitionPending) return;
-
       const key = event.key.toLowerCase();
+
+      if (key === 'm') {
+        event.preventDefault();
+
+        if (!event.repeat && this.soundEffects) {
+          const enabled = this.soundEffects.toggle();
+
+          this.soundText?.setText(
+            enabled ? 'SFX: ON [M]' : 'SFX: OFF [M]'
+          );
+        }
+
+        return;
+      }
+
+      if (this.runWon || this.floorTransitionPending) return;
 
       if (key === 'c') {
         event.preventDefault();
@@ -660,6 +720,15 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+
+      this.soundEffects?.dispose();
+      this.soundEffects = null;
+
+      this.soundText?.destroy();
+      this.soundText = null;
+
+      this.playerTrim?.destroy();
+      this.playerTrim = null;
 
       for (const label of this.lootLabels?.values() ?? []) {
         label.destroy();
