@@ -1,6 +1,7 @@
 import GridMap from './GridMap.js';
 import MovementSystem from './MovementSystem.js';
 import EnemyAI from './EnemyAI.js';
+import CombatSystem from './CombatSystem.js';
 import Enemy from '../entities/Enemy.js';
 import Player from '../entities/Player.js';
 
@@ -15,6 +16,7 @@ export default class EnemyTurnSystem {
   #enemies;
   #movement;
   #ai;
+  #combat = new CombatSystem();
   #turn = 0;
 
   constructor(grid, player, enemies) {
@@ -114,8 +116,10 @@ export default class EnemyTurnSystem {
     if (!this.#movement.canMove(player, dx, dy)) {
       return {
         ...this.#movement.tryMove(player, dx, dy),
+        playerAction: 'invalid',
         turn: this.#turn,
-        enemyActions: []
+        enemyActions: [],
+        combatEvents: []
       };
     }
 
@@ -124,43 +128,82 @@ export default class EnemyTurnSystem {
       y: from.y + dy
     };
 
-    if (this.isEnemyOccupied(next)) {
-      return {
-        moved: false,
-        reason: 'enemy-occupied',
-        from,
-        to: { ...from },
-        turn: this.#turn,
-        enemyActions: []
-      };
-    }
-
-    const result = this.#movement.tryMove(
-      player, dx, dy
+    const target = this.#enemies.find(enemy =>
+      enemy.isAlive() &&
+      same(enemy.getPosition(), next)
     );
+
+    const combatEvents = [];
+    const enemyActions = [];
+
+    let result;
+    let playerAction;
+
+    if (target) {
+      combatEvents.push(
+        this.#combat.attack(player, target)
+      );
+
+      playerAction = 'attack';
+
+      result = {
+        moved: false,
+        reason: 'attack',
+        from,
+        to: { ...from }
+      };
+    } else {
+      result = this.#movement.tryMove(
+        player, dx, dy
+      );
+
+      playerAction = 'move';
+    }
 
     this.#turn++;
 
-    const enemyActions = [];
-
     for (const enemy of this.#enemies) {
+      if (!player.isAlive()) break;
+      if (!enemy.isAlive()) continue;
+
       const action = this.#ai.tick(enemy, player, {
         isOccupied: p =>
           this.isEnemyOccupied(p, enemy)
       });
 
-      enemyActions.push({
-        id: enemy.id,
-        ...action
-      });
+      if (action.action === 'attack-ready') {
+        const hit = this.#combat.attack(enemy, player);
+
+        combatEvents.push(hit);
+
+        enemyActions.push({
+          id: enemy.id,
+          ...action,
+          action: 'attack',
+          combatEvent: hit
+        });
+      } else {
+        enemyActions.push({
+          id: enemy.id,
+          ...action
+        });
+      }
+    }
+
+    if (!player.isAlive()) {
+      for (const enemy of this.#enemies) {
+        enemy.evaluateState(false, 0);
+      }
     }
 
     this.#validatePositions();
 
     return {
       ...result,
+      playerAction,
       turn: this.#turn,
-      enemyActions
+      enemyActions,
+      combatEvents
     };
   }
 }

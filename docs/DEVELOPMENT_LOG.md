@@ -530,3 +530,39 @@ Git Commit、Push 與遠端 SHA 一致性
 作為 M3 正式結案條件。
 
 下一階段：M4 回合制戰鬥。
+
+## M4-A/B/C 戰鬥核心開發
+
+日期：2026-12-01。
+
+開發基準：368ef92ee771eeb4f89d05fd6116f8b9195add35。
+
+新增 CombatSystem 與戰鬥測試。
+修改回合系統、地下城場景及三項舊有行為測試。
+
+完成傷害計算、碰撞式攻擊、敵人反擊、
+回合順序、死亡中止與基本傷害提示。
+
+- 既有測試：167/167。
+- 新增測試：15/15。
+- 累計測試：182/182 PASS。
+- Production Build：PASS。
+
+真實瀏覽器驗收：操作者確認 4/4 PASS。
+下一批將完善戰鬥日誌、動畫與死亡介面。
+
+### M4-A/B/C 正式結案驗收
+
+- 集中戰鬥測試：32/32 PASS。
+- 累計自動化測試：182/182 PASS。
+- Production Build：PASS。
+- Production Combat Integration：PASS。
+- Existing Path Preview：PASS。
+- Development Hint Exclusion：PASS。
+- 瀏覽器人工驗收：4/4 PASS（操作者確認）。
+- 玩家畫面確認：HP 86/100，Position (9, 1)。
+- 擊殺敵人後，敵人顯示及佔位正常解除。
+- 六份文件同步更新。
+- 下一階段：M4-D/E/F。
+
+Git 提交與遠端一致性為正式結案條件。

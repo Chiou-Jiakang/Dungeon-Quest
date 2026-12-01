@@ -449,7 +449,7 @@ test('M3-DE09: valid movement advances one enemy turn', () => {
   assert.deepEqual(e2.getPosition(), p(9, 4));
 });
 
-test('M3-DE10: blocked player moves consume no turn', () => {
+test('M3-DE10: attacks consume turns but invalid moves do not', () => {
   const player = new Player(p(0, 0));
   const e = enemyAt('e1', 1, 0);
 
@@ -459,7 +459,7 @@ test('M3-DE10: blocked player moves consume no turn', () => {
 
   assert.equal(
     turns.tryPlayerMove(1, 0).reason,
-    'enemy-occupied'
+    'attack'
   );
 
   assert.equal(
@@ -467,9 +467,11 @@ test('M3-DE10: blocked player moves consume no turn', () => {
     false
   );
 
-  assert.equal(turns.turn, 0);
+  assert.equal(turns.turn, 1);
   assert.deepEqual(player.getPosition(), p(0, 0));
   assert.deepEqual(e.getPosition(), p(1, 0));
+  assert.equal(e.hp, 32);
+  assert.equal(player.hp, 99);
 });
 
 test('M3-DE11: multiple enemies never overlap', () => {
@@ -492,10 +494,15 @@ test('M3-DE11: multiple enemies never overlap', () => {
 
   assert.equal(
     turns.tryPlayerMove(-1, 0).reason,
-    'enemy-occupied'
+    'attack'
   );
 
-  assert.equal(turns.turn, 1);
+  assert.equal(turns.turn, 2);
+  assert.deepEqual(player.getPosition(), p(3, 0));
+  assert.deepEqual(e2.getPosition(), p(2, 0));
+  assert.equal(e2.hp, 32);
+  assert.equal(player.hp, 99);
+  assert.notDeepEqual(e1.getPosition(), e2.getPosition());
 });
 
 test('M3-DE12: dead enemies do not block and dead players cannot act', () => {
@@ -597,11 +604,12 @@ test('M3-DE15: scene chase and player collision are integrated', t => {
 
   assert.equal(
     scene.movementText.text,
-    'Blocked: enemy-occupied'
+    'Combat: dealt 8 | took 1'
   );
 
-  assert.equal(scene.enemyTurnSystem.turn, 2);
-  assert.equal(scene.player.hp, 100);
+  assert.equal(scene.enemyTurnSystem.turn, 3);
+  assert.equal(scene.player.hp, 98);
+  assert.equal(e.hp, 32);
 });
 
 test('M3-DE16: scene exit destroys enemy views and resets turns', t => {
@@ -648,4 +656,92 @@ test('M3-DE17: enemy HP and death presentation synchronize', t => {
   assert.equal(view.body.visible, false);
   assert.equal(view.bar.visible, false);
   assert.equal(view.status.visible, false);
+});
+
+test('M4-ABC13: keyboard attack obeys shared cooldown', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  const e = scene.enemyTurnSystem.enemies[0];
+
+  key('d', 0);
+
+  assert.equal(e.hp, 32);
+  assert.equal(scene.player.hp, 99);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+
+  key('d', 50, { repeat: true });
+
+  assert.equal(e.hp, 32);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+
+  key('ArrowRight', 150);
+
+  assert.equal(e.hp, 24);
+  assert.equal(scene.enemyTurnSystem.turn, 2);
+  verifyPosition(scene, 7, 5);
+
+  assert.deepEqual(
+    scene.enemyViews[0].bar.scale,
+    [0.6, 1]
+  );
+});
+
+test('M4-ABC14: enemy death updates scene and releases tile', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  const e = scene.enemyTurnSystem.enemies[0];
+
+  for (let i = 0; i < 5; i++) {
+    key('d', i * 150);
+  }
+
+  assert.equal(e.hp, 0);
+  assert.equal(e.state, 'DEAD');
+  assert.equal(scene.enemyViews[0].body.visible, false);
+  assert.equal(scene.enemyViews[0].bar.visible, false);
+
+  assert.equal(scene.enemyTurnSystem.turn, 5);
+  verifyPosition(scene, 7, 5);
+
+  const other = scene.enemyTurnSystem.enemies[1];
+  other.takeDamage(other.hp);
+  scene.update();
+
+  key('d', 750);
+
+  verifyPosition(scene, 8, 5);
+  assert.equal(scene.enemyTurnSystem.turn, 6);
+});
+
+test('M4-ABC15: lethal combat updates HUD and blocks input', t => {
+  const { scene, key, text, bar } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.player.takeDamage(99);
+
+  scene.update();
+  scene.pathPreview.select(6, 5);
+
+  key('d', 0);
+
+  assert.equal(scene.player.hp, 0);
+  assert.equal(scene.player.isAlive(), false);
+  assert.equal(bar().visible, false);
+  assert.equal(text('Path:').text, 'Path: player defeated.');
+
+  assert.match(scene.movementText.text, /DEAD/);
+
+  const e = scene.enemyTurnSystem.enemies[0];
+
+  key('d', 150);
+
+  assert.equal(e.hp, 32);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+  assert.equal(scene.movementText.text, 'Blocked: dead');
 });

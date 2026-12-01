@@ -280,13 +280,37 @@ export default class DungeonScene extends Phaser.Scene {
         direction.dx,
         direction.dy
       );
-      if (!result.moved) {
+      if (!result.moved &&
+          result.playerAction !== 'attack') {
         this.movementText.setText(`Blocked: ${result.reason}`);
         return;
       }
 
       this.syncPlayerPresentation();
-      this.movementText.setText(this.movementHint);
+
+      if (result.combatEvents.length > 0) {
+        let dealt = 0;
+        let taken = 0;
+        let defeated = false;
+
+        for (const hit of result.combatEvents) {
+          if (hit.attackerId === 'player') {
+            dealt += hit.damage;
+            defeated ||= hit.killed;
+          } else {
+            taken += hit.damage;
+          }
+        }
+
+        let message = `Combat: dealt ${dealt} | took ${taken}`;
+
+        if (defeated) message += ' | defeated';
+        if (!this.player.isAlive()) message += ' | DEAD';
+
+        this.movementText.setText(message);
+      } else {
+        this.movementText.setText(this.movementHint);
+      }
     };
 
     const cleanup = () => {
