@@ -109,3 +109,12 @@ export function clearCheckpoint(storage) {
     return { ok: false, reason: 'storage-unavailable' };
   }
 }
+
+
+export function getBrowserStorage() {
+  try {
+    return globalThis.window?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}

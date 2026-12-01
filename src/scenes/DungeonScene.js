@@ -16,6 +16,11 @@ import PathPreview from '../ui/PathPreview.js';
 import CombatPresentation from '../ui/CombatPresentation.js';
 import InventoryView from '../ui/InventoryView.js';
 import FloorLoot from '../systems/FloorLoot.js';
+import {
+  getBrowserStorage,
+  writeCheckpoint,
+  clearCheckpoint
+} from '../systems/SaveSystem.js';
 
 /**
  * DungeonScene
@@ -30,11 +35,22 @@ export default class DungeonScene extends Phaser.Scene {
     super({ key: "DungeonScene" });
   }
 
-  create() {
+  create(data = {}) {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor("#101218");
 
-    const continuation = this.pendingFloor ?? null;
+    const pending = this.pendingFloor ?? null;
+    const resumed = !pending &&
+      data?.mode === 'continue' &&
+      data?.checkpoint?.ok === true;
+
+    const continuation = pending ?? (
+      resumed ? {
+        number: data.checkpoint.floor,
+        player: data.checkpoint.player
+      } : null
+    );
+
     this.pendingFloor = null;
     this.floorTransitionPending = false;
     this.runWon = false;
@@ -229,6 +245,33 @@ export default class DungeonScene extends Phaser.Scene {
     this.inputSystem = new InputSystem();
     this.bindMovementInput();
 
+    // Save only at a successfully initialized floor start.
+    this.checkpointStorage = getBrowserStorage();
+
+    const saved = resumed
+      ? { ok: true }
+      : writeCheckpoint(
+          this.checkpointStorage,
+          this.dungeonFloor.number,
+          this.player
+        );
+
+    this.checkpointOwned = saved.ok;
+
+    this.checkpointText = this.add.text(
+      width - 20, 38,
+      resumed
+        ? 'Checkpoint: loaded'
+        : saved.ok
+          ? 'Checkpoint: saved'
+          : 'Checkpoint: unavailable',
+      {
+        fontFamily: 'Arial',
+        fontSize: '12px',
+        color: saved.ok ? '#a3c69d' : '#e0aa79'
+      }
+    ).setOrigin(1, 0.5);
+
     console.info("[Dungeon Quest] GridMap initialized.", {
       levelId: level.id,
       width: grid.width,
@@ -291,6 +334,22 @@ export default class DungeonScene extends Phaser.Scene {
           this.enemyTurnSystem?.enemies ?? []
         )) {
       this.runWon = true;
+
+      // Do not remove an older save if this floor
+      // could not establish its own checkpoint.
+      if (this.checkpointOwned) {
+        const cleared = clearCheckpoint(
+          this.checkpointStorage
+        );
+
+        this.checkpointText?.setText(
+          cleared.ok
+            ? 'Checkpoint: cleared'
+            : 'Checkpoint: clear failed'
+        );
+      }
+
+      this.checkpointOwned = false;
       this.pathPreview?.destroy();
       this.pathPreview = null;
       this.combatPresentation?.showVictory(
@@ -459,7 +518,7 @@ export default class DungeonScene extends Phaser.Scene {
     };
 
     try {
-      this.scene.restart();
+      this.scene.restart({});
     } catch (error) {
       this.pendingFloor = null;
       this.floorTransitionPending = false;
@@ -609,6 +668,11 @@ export default class DungeonScene extends Phaser.Scene {
       this.lootLabels?.clear();
       this.lootLabels = null;
       this.floorLoot = null;
+
+      this.checkpointText?.destroy();
+      this.checkpointText = null;
+      this.checkpointStorage = null;
+      this.checkpointOwned = false;
 
       this.inventoryView?.destroy();
       this.inventoryView = null;

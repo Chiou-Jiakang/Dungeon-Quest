@@ -255,7 +255,7 @@ export default class CombatPresentation {
 
     this.#restartHandler = () => {
       if (!this.#disposed) {
-        scene.scene.restart();
+        scene.scene.restart({});
       }
     };
 

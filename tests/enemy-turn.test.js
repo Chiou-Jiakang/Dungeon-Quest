@@ -59,6 +59,38 @@ async function loadScene(dev) {
   return module.default;
 }
 
+import {
+  SAVE_KEY as M7_SAVE_KEY,
+  writeCheckpoint as m7Write,
+  readCheckpoint as m7Read
+} from '../src/systems/SaveSystem.js';
+
+async function loadM7Menu() {
+  const url = new URL(
+    '../src/scenes/MenuScene.js', import.meta.url
+  );
+
+  let source = await readFile(url, 'utf8');
+
+  source = source.replace(
+    /^import Phaser from ["']phaser["'];/m,
+    'const Phaser = { Scene: class {} };'
+  );
+
+  source = source.replace(
+    /from (["'])(\.?\.?\/[^"']+)\1/g,
+    (_, quote, path) =>
+      'from ' + JSON.stringify(new URL(path, url).href)
+  );
+
+  return (await import(
+    'data:text/javascript;charset=utf-8,' +
+    encodeURIComponent(source)
+  )).default;
+}
+
+const M7MenuScene = await loadM7Menu();
+
 const DevScene = await loadScene(true);
 const ProdScene = await loadScene(false);
 
@@ -109,7 +141,7 @@ class DisplayObject extends EventEmitter {
   }
 }
 
-function fixture(t, Scene = DevScene) {
+function fixture(t, Scene = DevScene, options = {}) {
   const scene = new Scene();
   const keyboard = new EventEmitter();
 
@@ -121,6 +153,12 @@ function fixture(t, Scene = DevScene) {
     configurable: true,
     writable: true,
     value: {
+      get localStorage() {
+        if (options.storageError) {
+          throw new Error('Storage blocked');
+        }
+        return options.storage;
+      },
       addEventListener: (name, fn) =>
         keyboard.on(name, fn),
       removeEventListener: (name, fn) =>
@@ -169,9 +207,11 @@ function fixture(t, Scene = DevScene) {
   };
 
   const transitions = [];
+  const restartPayloads = [];
 
   scene.scene = {
-    restart() {
+    restart(data) {
+      restartPayloads.push(data);
       transitions.push('DungeonScene:restart');
       scene.events.emit('shutdown');
     },
@@ -183,9 +223,9 @@ function fixture(t, Scene = DevScene) {
 
   let now = 0;
 
-  function create() {
+  function create(data) {
     scene.items = [];
-    scene.create();
+    scene.create(data);
 
     const original =
       scene.inputSystem.handleKey.bind(scene.inputSystem);
@@ -194,7 +234,7 @@ function fixture(t, Scene = DevScene) {
       original(key, now);
   }
 
-  create();
+  create(options.data);
 
   function key(value, time = 0, extra = {}) {
     now = time;
@@ -232,7 +272,7 @@ function fixture(t, Scene = DevScene) {
   }
 
   return {
-    scene, keyboard, transitions,
+    scene, keyboard, transitions, restartPayloads,
     create, key, text, bar
   };
 }
@@ -1568,4 +1608,372 @@ test('M6-CDEF14: final floor death cannot produce victory', t => {
   assert.equal(scene.combatPresentation.victory, false);
   assert.equal(scene.combatPresentation.gameOver, true);
   assert.equal(f.text('GAME OVER').text, 'GAME OVER');
+});
+
+
+function m7Storage() {
+  const values = new Map();
+
+  return {
+    writes: 0,
+    removes: 0,
+    getItem(key) {
+      return values.get(key) ?? null;
+    },
+    setItem(key, value) {
+      this.writes++;
+      values.set(key, value);
+    },
+    removeItem(key) {
+      this.removes++;
+      values.delete(key);
+    }
+  };
+}
+
+function m7MenuFixture(t, storage, denied = false) {
+  const previous = Object.getOwnPropertyDescriptor(
+    globalThis, 'window'
+  );
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    writable: true,
+    value: {
+      get localStorage() {
+        if (denied) throw new Error('Blocked');
+        return storage;
+      }
+    }
+  });
+
+  t.after(() => {
+    if (previous) {
+      Object.defineProperty(
+        globalThis, 'window', previous
+      );
+    } else {
+      delete globalThis.window;
+    }
+  });
+
+  const scene = new M7MenuScene();
+
+  scene.scale = { width: 960, height: 640 };
+  scene.items = [];
+
+  scene.cameras = {
+    main: { setBackgroundColor() {} }
+  };
+
+  scene.add = {
+    text(x, y, text, style) {
+      const item = new DisplayObject({
+        x, y, text, style
+      });
+      scene.items.push(item);
+      return item;
+    },
+    rectangle(x, y, width, height, fill) {
+      const item = new DisplayObject({
+        x, y, width, height, fill
+      });
+      scene.items.push(item);
+      return item;
+    }
+  };
+
+  const transitions = [];
+
+  scene.scene = {
+    start(name, data) {
+      transitions.push({ name, data });
+    }
+  };
+
+  scene.create();
+
+  function click(label) {
+    const index = scene.items.findIndex(
+      item => item.text === label
+    );
+
+    assert.ok(index > 0, 'Missing menu button: ' + label);
+    scene.items[index - 1].emit('pointerup');
+  }
+
+  return { scene, transitions, click };
+}
+
+function m7NextFloor(f) {
+  for (const enemy of f.scene.enemyTurnSystem.enemies) {
+    enemy.takeDamage(enemy.hp);
+  }
+
+  f.scene.player.setPosition(9, 5);
+  f.key('e', 150);
+  f.create();
+}
+
+test('M7-CD01: fresh run saves once at floor entry', t => {
+  const storage = m7Storage();
+  const f = fixture(t, ProdScene, { storage });
+
+  assert.equal(storage.writes, 1);
+  assert.equal(m7Read(storage).floor, 1);
+  assert.equal(
+    m7Read(storage).player.inventory.count('potion'), 3
+  );
+
+  const raw = storage.getItem(M7_SAVE_KEY);
+
+  f.key('d', 0);
+  f.scene.update();
+  f.scene.update();
+
+  assert.equal(storage.writes, 1);
+  assert.equal(storage.getItem(M7_SAVE_KEY), raw);
+});
+
+test('M7-CD02: floor entry saves full carried state', t => {
+  const storage = m7Storage();
+  const f = fixture(t, ProdScene, { storage });
+  const player = f.scene.player;
+
+  player.useItem('sword');
+  player.useItem('armor');
+  player.gainExperience(120);
+  player.takeDamage(20);
+
+  m7NextFloor(f);
+
+  const loaded = m7Read(storage);
+
+  assert.equal(storage.writes, 2);
+  assert.equal(loaded.floor, 2);
+  assert.deepEqual(
+    loaded.player.toSaveData(),
+    f.scene.player.toSaveData()
+  );
+
+  assert.deepEqual(f.restartPayloads, [{}]);
+});
+
+test('M7-CD03: continue restores a checkpoint without new items', t => {
+  const storage = m7Storage();
+  const player = new Player();
+
+  player.inventory.add('potion', 7);
+  player.inventory.add('sword');
+  player.useItem('sword');
+  player.takeDamage(31);
+
+  assert.equal(m7Write(storage, 2, player).ok, true);
+
+  const checkpoint = m7Read(storage);
+
+  const f = fixture(t, ProdScene, {
+    storage,
+    data: { mode: 'continue', checkpoint }
+  });
+
+  assert.equal(f.scene.dungeonFloor.number, 2);
+  assert.equal(f.scene.player.hp, 69);
+  assert.equal(f.scene.player.attack, 15);
+  assert.equal(
+    f.scene.player.inventory.count('potion'), 7
+  );
+  assert.equal(
+    f.scene.player.inventory.count('armor'), 0
+  );
+  assert.equal(storage.writes, 1);
+  assert.equal(f.scene.enemyTurnSystem.turn, 0);
+});
+
+test('M7-CD04: death keeps save and restart starts a fresh run', t => {
+  const storage = m7Storage();
+  const f = fixture(t, ProdScene, { storage });
+
+  m7NextFloor(f);
+
+  const raw = storage.getItem(M7_SAVE_KEY);
+
+  f.scene.player.takeDamage(f.scene.player.hp);
+  f.scene.update();
+
+  assert.equal(f.scene.combatPresentation.gameOver, true);
+  assert.equal(storage.getItem(M7_SAVE_KEY), raw);
+
+  const restart = f.scene.items.find(item =>
+    item.width === 210 &&
+    item.listenerCount('pointerup') === 1
+  );
+
+  assert.ok(restart);
+  restart.emit('pointerup');
+
+  assert.deepEqual(f.restartPayloads.at(-1), {});
+
+  f.create(f.restartPayloads.at(-1));
+
+  assert.equal(f.scene.dungeonFloor.number, 1);
+  assert.equal(f.scene.player.hp, 100);
+  assert.equal(m7Read(storage).floor, 1);
+  assert.equal(storage.writes, 3);
+});
+
+test('M7-CD05: victory clears the checkpoint once', t => {
+  const storage = m7Storage();
+  const f = fixture(t, ProdScene, { storage });
+
+  enterBossFloor(f);
+
+  assert.equal(m7Read(storage).floor, 3);
+
+  const boss = f.scene.enemyTurnSystem.enemies[0];
+
+  boss.takeDamage(boss.hp);
+  f.scene.update();
+  f.scene.update();
+
+  assert.equal(f.scene.runWon, true);
+  assert.equal(storage.removes, 1);
+  assert.equal(m7Read(storage).reason, 'missing-save');
+});
+
+test('M7-CD06: denied storage does not block dungeon gameplay', t => {
+  const f = fixture(t, ProdScene, {
+    storageError: true
+  });
+
+  assert.equal(
+    f.scene.checkpointText.text,
+    'Checkpoint: unavailable'
+  );
+
+  f.key('d', 0);
+
+  assert.deepEqual(
+    f.scene.player.getPosition(), { x: 2, y: 1 }
+  );
+});
+
+test('M7-CD07: empty menu allows new game but not continue', t => {
+  const storage = m7Storage();
+  const f = m7MenuFixture(t, storage);
+
+  assert.equal(f.scene.saveStatus.text, 'No saved checkpoint.');
+
+  f.click('CONTINUE GAME');
+  assert.equal(f.transitions.length, 0);
+
+  f.click('NEW GAME');
+  f.click('NEW GAME');
+
+  assert.deepEqual(f.transitions, [{
+    name: 'DungeonScene',
+    data: { mode: 'new' }
+  }]);
+});
+
+test('M7-CD08: menu continue passes a validated player checkpoint', t => {
+  const storage = m7Storage();
+  const player = new Player();
+
+  player.takeDamage(22);
+  m7Write(storage, 2, player);
+
+  const f = m7MenuFixture(t, storage);
+
+  assert.match(f.scene.saveStatus.text, /Floor 02/);
+
+  f.click('CONTINUE GAME');
+
+  assert.equal(f.transitions.length, 1);
+  assert.equal(f.transitions[0].name, 'DungeonScene');
+
+  const data = f.transitions[0].data;
+
+  assert.equal(data.mode, 'continue');
+  assert.equal(data.checkpoint.floor, 2);
+  assert.equal(data.checkpoint.player.hp, 78);
+});
+
+test('M7-CD09: new game requires overwrite confirmation', t => {
+  const storage = m7Storage();
+  m7Write(storage, 1, new Player());
+
+  const raw = storage.getItem(M7_SAVE_KEY);
+  const f = m7MenuFixture(t, storage);
+
+  f.click('NEW GAME');
+
+  assert.equal(f.transitions.length, 0);
+  assert.equal(storage.getItem(M7_SAVE_KEY), raw);
+
+  f.click('NEW GAME');
+
+  assert.equal(f.transitions.length, 1);
+  assert.equal(f.transitions[0].data.mode, 'new');
+
+  // Actual replacement occurs when DungeonScene initializes.
+  assert.equal(storage.getItem(M7_SAVE_KEY), raw);
+});
+
+test('M7-CD10: clear save requires confirmation', t => {
+  const storage = m7Storage();
+  m7Write(storage, 2, new Player());
+
+  const f = m7MenuFixture(t, storage);
+
+  f.click('CLEAR SAVE');
+  assert.equal(storage.removes, 0);
+
+  f.click('CLEAR SAVE');
+  assert.equal(storage.removes, 1);
+  assert.equal(f.scene.saveStatus.text, 'No saved checkpoint.');
+
+  f.click('CONTINUE GAME');
+  assert.equal(f.transitions.length, 0);
+});
+
+test('M7-CD11: corrupt saves are retained until explicit replacement', t => {
+  const storage = m7Storage();
+  storage.setItem(M7_SAVE_KEY, 'broken-json');
+
+  const f = m7MenuFixture(t, storage);
+
+  f.click('CONTINUE GAME');
+
+  assert.equal(f.transitions.length, 0);
+  assert.match(f.scene.saveStatus.text, /Invalid save/);
+  assert.equal(storage.getItem(M7_SAVE_KEY), 'broken-json');
+
+  f.click('CLEAR SAVE');
+  assert.equal(storage.removes, 0);
+
+  f.click('CLEAR SAVE');
+  assert.equal(storage.removes, 1);
+});
+
+test('M7-CD12: unavailable menu storage fails safely', t => {
+  const f = m7MenuFixture(t, null, true);
+
+  assert.equal(
+    f.scene.saveStatus.text,
+    'Browser storage unavailable.'
+  );
+
+  f.click('CONTINUE GAME');
+  f.click('CLEAR SAVE');
+
+  assert.equal(f.transitions.length, 0);
+
+  f.click('NEW GAME');
+  assert.equal(f.transitions.length, 0);
+
+  f.click('NEW GAME');
+
+  assert.equal(f.transitions.length, 1);
+  assert.equal(f.transitions[0].data.mode, 'new');
 });
