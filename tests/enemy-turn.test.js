@@ -1025,3 +1025,77 @@ test('M4-DEF12: active effects and log dispose idempotently', t => {
   assert.equal(keyboard.listenerCount('keydown'), 0);
   assert.doesNotThrow(() => scene.update());
 });
+
+test('M5-ABC11: enemy defeat updates experience in HUD', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.enemyTurnSystem.enemies[1].takeDamage(40);
+  scene.update();
+
+  for (let i = 0; i < 5; i++) {
+    key('d', i * 150);
+  }
+
+  assert.equal(scene.player.exp, 50);
+  assert.equal(scene.player.level, 1);
+  assert.equal(text('ATK ').text, 'ATK 10 | DEF 5 | EXP 50');
+
+  assert.match(scene.movementText.text, /\+50 EXP/);
+  assert.equal(scene.enemyTurnSystem.turn, 5);
+
+  key('d', 750);
+
+  assert.equal(scene.player.exp, 50);
+});
+
+test('M5-ABC12: level-up synchronizes HUD and restart resets growth', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key, text } = f;
+
+  scene.player.gainExperience(50);
+  scene.player.setPosition(7, 5);
+  scene.enemyTurnSystem.enemies[1].takeDamage(40);
+  scene.update();
+
+  for (let i = 0; i < 5; i++) {
+    key('d', i * 150);
+  }
+
+  assert.equal(scene.player.level, 2);
+  assert.equal(scene.player.exp, 0);
+
+  assert.equal(
+    text('PLAYER STATUS').text,
+    'PLAYER STATUS | LV 2'
+  );
+
+  assert.equal(text('HP ').text, 'HP 120 / 120');
+
+  assert.equal(
+    text('ATK ').text,
+    'ATK 13 | DEF 7 | EXP 0'
+  );
+
+  assert.match(scene.movementText.text, /LEVEL UP! LV 2/);
+
+  scene.player.takeDamage(120);
+  scene.update();
+
+  const restart = scene.items.find(
+    item => item.width === 210 &&
+      item.listenerCount('pointerup') === 1
+  );
+
+  assert.ok(restart);
+  restart.emit('pointerup');
+
+  f.create();
+
+  assert.equal(scene.player.level, 1);
+  assert.equal(scene.player.exp, 0);
+  assert.equal(scene.player.maxHp, 100);
+  assert.equal(scene.player.attack, 10);
+  assert.equal(scene.player.defense, 5);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+});

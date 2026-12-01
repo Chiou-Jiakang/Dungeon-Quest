@@ -64,6 +64,92 @@ export default class Player {
     return this.#exp;
   }
 
+  // EXP required for the current level.
+  get experienceRequired() {
+    const required = 100n + 50n * (BigInt(this.#level) - 1n);
+    return requireInteger(Number(required), "experienceRequired", 1);
+  }
+
+  // EXP is carried forward after level-up.
+  // Calculate all new attributes before mutating player state.
+  gainExperience(amount) {
+    requireInteger(amount, "experience");
+
+    if (!this.isAlive() || amount === 0) {
+      return Object.freeze({
+        gained: 0,
+        levelsGained: 0,
+        level: this.#level,
+        exp: this.#exp
+      });
+    }
+
+    const total = BigInt(this.#exp) + BigInt(amount);
+    const threshold = 100n + 50n * (BigInt(this.#level) - 1n);
+
+    // Cost of advancing n levels is an arithmetic series.
+    const cost = n =>
+      n * threshold + 25n * n * (n - 1n);
+
+    // Binary search avoids one iteration per level.
+    let low = 0n;
+    let high = total / threshold;
+
+    while (low < high) {
+      const mid = (low + high + 1n) / 2n;
+
+      if (cost(mid) <= total) {
+        low = mid;
+      } else {
+        high = mid - 1n;
+      }
+    }
+
+    const levels = low;
+
+    const level = requireInteger(
+      Number(BigInt(this.#level) + levels),
+      "level", 1
+    );
+
+    const exp = requireInteger(
+      Number(total - cost(levels)),
+      "exp"
+    );
+
+    const maxHp = requireInteger(
+      Number(BigInt(this.#maxHp) + 20n * levels),
+      "maxHp", 1
+    );
+
+    const attack = requireInteger(
+      Number(BigInt(this.#attack) + 3n * levels),
+      "attack"
+    );
+
+    const defense = requireInteger(
+      Number(BigInt(this.#defense) + 2n * levels),
+      "defense"
+    );
+
+    this.#level = level;
+    this.#exp = exp;
+    this.#maxHp = maxHp;
+    this.#attack = attack;
+    this.#defense = defense;
+
+    if (levels > 0n) {
+      this.#hp = maxHp;
+    }
+
+    return Object.freeze({
+      gained: amount,
+      levelsGained: Number(levels),
+      level,
+      exp
+    });
+  }
+
   // 回傳獨立座標物件，避免外部直接修改內部狀態。
   getPosition() {
     return { x: this.#x, y: this.#y };

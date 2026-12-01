@@ -318,6 +318,15 @@ export default class DungeonScene extends Phaser.Scene {
         let message = `Combat: dealt ${dealt} | took ${taken}`;
 
         if (defeated) message += ' | defeated';
+
+        if (result.progression?.gained > 0) {
+          message += ` | +${result.progression.gained} EXP`;
+
+          if (result.progression.levelsGained > 0) {
+            message += ` | LEVEL UP! LV ${result.progression.level}`;
+          }
+        }
+
         if (!this.player.isAlive()) message += ' | DEAD';
 
         this.movementText.setText(message);

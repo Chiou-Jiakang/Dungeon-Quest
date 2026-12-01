@@ -10,6 +10,8 @@ const same = (a, b) =>
 
 const key = p => `${p.x},${p.y}`;
 
+const ENEMY_EXP_REWARD = 50;
+
 export default class EnemyTurnSystem {
   #grid;
   #player;
@@ -119,7 +121,8 @@ export default class EnemyTurnSystem {
         playerAction: 'invalid',
         turn: this.#turn,
         enemyActions: [],
-        combatEvents: []
+        combatEvents: [],
+        progression: null
       };
     }
 
@@ -138,11 +141,15 @@ export default class EnemyTurnSystem {
 
     let result;
     let playerAction;
+    let progression = null;
 
     if (target) {
-      combatEvents.push(
-        this.#combat.attack(player, target)
-      );
+      const hit = this.#combat.attack(player, target);
+      combatEvents.push(hit);
+
+      if (hit.killed) {
+        progression = player.gainExperience(ENEMY_EXP_REWARD);
+      }
 
       playerAction = 'attack';
 
@@ -203,7 +210,8 @@ export default class EnemyTurnSystem {
       playerAction,
       turn: this.#turn,
       enemyActions,
-      combatEvents
+      combatEvents,
+      progression
     };
   }
 }
