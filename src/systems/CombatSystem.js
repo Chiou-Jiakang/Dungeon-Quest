@@ -1,5 +1,6 @@
 import Player from '../entities/Player.js';
 import Enemy from '../entities/Enemy.js';
+import { effectiveCombatAttack } from '../data/bossRules.js';
 
 export function calculateDamage(attack, defense) {
   if (!Number.isSafeInteger(attack) || attack < 0 ||
@@ -43,7 +44,7 @@ export default class CombatSystem {
     const hpBefore = defender.hp;
 
     const rawDamage = calculateDamage(
-      attacker.attack,
+      effectiveCombatAttack(attacker),
       defender.defense
     );
 

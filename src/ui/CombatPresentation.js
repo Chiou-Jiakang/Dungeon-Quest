@@ -1,3 +1,5 @@
+import { isBoss } from '../data/bossRules.js';
+
 const MAX_LOG_ENTRIES = 5;
 const MAX_EFFECTS = 12;
 const EFFECT_MS = 650;
@@ -17,6 +19,7 @@ export default class CombatPresentation {
   #restartHandler = null;
   #lastTurn = 0;
   #gameOver = false;
+  #victory = false;
   #disposed = false;
 
   constructor(scene, grid, player, enemies) {
@@ -28,7 +31,8 @@ export default class CombatPresentation {
 
     enemies.forEach((enemy, index) => {
       this.#actors.set(enemy.id, enemy);
-      this.#names.set(enemy.id, `E${index + 1}`);
+      this.#names.set(enemy.id,
+        isBoss(enemy) ? 'Boss' : `E${index + 1}`);
     });
 
     const panel = scene.add
@@ -68,9 +72,14 @@ export default class CombatPresentation {
     return this.#gameOver;
   }
 
+  get victory() {
+    return this.#victory;
+  }
+
   record(result) {
     if (this.#disposed ||
         this.#gameOver ||
+        this.#victory ||
         !result ||
         !Array.isArray(result.combatEvents) ||
         result.combatEvents.length === 0 ||
@@ -187,11 +196,22 @@ export default class CombatPresentation {
   }
 
   showGameOver(turn) {
-    if (this.#disposed || this.#gameOver) {
+    return this.#showEnd(turn, false);
+  }
+
+  showVictory(turn) {
+    return this.#showEnd(turn, true);
+  }
+
+  #showEnd(turn, won) {
+    if (this.#disposed ||
+        this.#gameOver ||
+        this.#victory) {
       return false;
     }
 
-    this.#gameOver = true;
+    this.#gameOver = !won;
+    this.#victory = won;
 
     const scene = this.#scene;
     const x = scene.scale.width / 2;
@@ -203,15 +223,17 @@ export default class CombatPresentation {
       .setInteractive();
 
     const title = scene.add
-      .text(x, y - 55, 'GAME OVER', {
+      .text(x, y - 55, won ? 'VICTORY' : 'GAME OVER', {
         fontFamily: 'Georgia',
         fontSize: '30px',
-        color: '#e8857e'
+        color: won ? '#e6c979' : '#e8857e'
       })
       .setOrigin(0.5);
 
     const detail = scene.add
-      .text(x, y - 12, `Run ended. Turn ${turn}`, {
+      .text(x, y - 12, won
+        ? `Run cleared. Floor 03 | Turn ${turn}`
+        : `Run ended. Turn ${turn}`, {
         fontFamily: 'Arial',
         fontSize: '15px',
         color: '#b6b6bc'

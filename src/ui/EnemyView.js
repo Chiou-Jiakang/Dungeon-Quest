@@ -1,3 +1,5 @@
+import { isBoss, bossPhase } from '../data/bossRules.js';
+
 const COLORS = Object.freeze({
   IDLE: 0x80858e,
   PATROL: 0xb64e4e,
@@ -22,7 +24,7 @@ export default class EnemyView {
       .setStrokeStyle(2, 0xf0b0a0);
 
     this.label = scene.add
-      .text(0, 0, `E${index}`, {
+      .text(0, 0, isBoss(enemy) ? 'B' : `E${index}`, {
         fontFamily: 'Arial',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -97,10 +99,14 @@ export default class EnemyView {
     );
 
     this.body.setFillStyle(
-      COLORS[enemy.state] ?? COLORS.IDLE
+      bossPhase(enemy) === 2
+        ? 0x9b3448
+        : (COLORS[enemy.state] ?? COLORS.IDLE)
     );
 
-    this.status.setText(enemy.state);
+    this.status.setText(isBoss(enemy)
+      ? `P${bossPhase(enemy)} ${enemy.state}`
+      : enemy.state);
 
     this.bar.setScale(
       enemy.hp / enemy.maxHp, 1

@@ -1328,7 +1328,7 @@ test('M6-AB09: floor transition ignores repeated input', t => {
 
   assert.equal(
     scene.movementText.text,
-    'Floor: no next floor yet.'
+    'Floor: stand on the exit.'
   );
 
   assert.equal(transitions.length, 1);
@@ -1370,4 +1370,202 @@ test('M6-AB10: fresh run after floor two resets player and inventory', t => {
   assert.equal(scene.player.equipment.weapon, null);
   assert.equal(scene.enemyTurnSystem.turn, 0);
   assert.equal(keyboard.listenerCount('keydown'), 1);
+});
+
+function enterBossFloor(f) {
+  for (let number = 1; number <= 2; number++) {
+    for (const enemy of f.scene.enemyTurnSystem.enemies) {
+      enemy.takeDamage(enemy.hp);
+    }
+
+    f.scene.player.setPosition(9, 5);
+    f.key('e', number * 150);
+    f.create();
+  }
+
+  assert.equal(f.scene.dungeonFloor.number, 3);
+}
+
+test('M6-CDEF09: chest input updates inventory without extra turns', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key } = f;
+  const label = f.text('C: CHEST');
+
+  scene.player.setPosition(1, 3);
+  scene.update();
+
+  key('c', 0, { repeat: true });
+  assert.equal(scene.player.inventory.count('potion'), 3);
+
+  key('c', 150);
+
+  assert.equal(scene.player.inventory.count('potion'), 5);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(label.destroyCount, 1);
+
+  key('c', 300);
+
+  assert.equal(scene.player.inventory.count('potion'), 5);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+});
+
+test('M6-CDEF10: actual enemy defeat creates collectable loot', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key } = f;
+
+  scene.player.setPosition(7, 5);
+
+  const enemy = scene.enemyTurnSystem.enemies[0];
+
+  enemy.takeDamage(enemy.hp - 1);
+  scene.update();
+
+  key('d', 0);
+
+  assert.equal(enemy.isAlive(), false);
+
+  assert.ok(scene.floorLoot.entries.some(
+    item => item.id === 'drop:' + enemy.id
+  ));
+
+  scene.player.setPosition(8, 5);
+  scene.update();
+
+  const turn = scene.enemyTurnSystem.turn;
+
+  key('c', 150);
+
+  assert.equal(scene.player.inventory.count('potion'), 4);
+  assert.equal(scene.enemyTurnSystem.turn, turn);
+
+  assert.ok(!scene.floorLoot.entries.some(
+    item => item.id === 'drop:' + enemy.id
+  ));
+});
+
+test('M6-CDEF11: boss floor preserves player and resets floor loot', t => {
+  const f = fixture(t, ProdScene);
+  const player = f.scene.player;
+
+  player.useItem('sword');
+  player.useItem('armor');
+  player.takeDamage(20);
+
+  enterBossFloor(f);
+
+  assert.equal(f.scene.player, player);
+  assert.equal(player.hp, 80);
+  assert.equal(player.attack, 15);
+  assert.equal(player.defense, 8);
+  assert.equal(f.scene.enemyTurnSystem.turn, 0);
+  assert.equal(f.scene.enemyTurnSystem.enemies.length, 1);
+  assert.equal(f.scene.enemyTurnSystem.enemies[0].id, 'boss-01');
+
+  assert.equal(f.scene.floorLoot.entries.length, 1);
+  assert.equal(f.scene.items.filter(item => item.text === 'B').length, 1);
+
+  verifyPosition(f.scene, 1, 1);
+});
+
+test('M6-CDEF12: boss phase changes during actual scene combat', t => {
+  const f = fixture(t, ProdScene);
+
+  enterBossFloor(f);
+
+  const { scene, key } = f;
+  const boss = scene.enemyTurnSystem.enemies[0];
+
+  boss.takeDamage(48);
+  scene.player.setPosition(7, 3);
+  scene.update();
+
+  key('d', 450);
+
+  assert.equal(boss.hp, 47);
+  assert.equal(scene.player.hp, 86);
+
+  assert.ok(scene.combatPresentation.entries.some(
+    line => line.includes('Boss -> Player') &&
+      line.includes('14 damage')
+  ));
+
+  assert.ok(scene.enemyViews[0].status.text.startsWith('P2'));
+});
+
+test('M6-CDEF13: victory locks actions and restart resets run', t => {
+  const f = fixture(t, ProdScene);
+
+  enterBossFloor(f);
+
+  const { scene, key, transitions, keyboard } = f;
+  const boss = scene.enemyTurnSystem.enemies[0];
+
+  scene.player.setPosition(7, 3);
+  boss.takeDamage(99);
+  scene.update();
+
+  key('d', 450);
+
+  assert.equal(boss.isAlive(), false);
+  assert.equal(scene.runWon, true);
+  assert.equal(scene.combatPresentation.victory, true);
+  assert.equal(scene.combatPresentation.gameOver, false);
+  assert.equal(f.text('VICTORY').text, 'VICTORY');
+
+  const turn = scene.enemyTurnSystem.turn;
+  const position = scene.player.getPosition();
+
+  key('a', 600);
+  key('2', 750);
+  key('c', 900);
+  key('e', 1050);
+  scene.update();
+
+  assert.equal(scene.enemyTurnSystem.turn, turn);
+  assert.deepEqual(scene.player.getPosition(), position);
+
+  assert.equal(
+    scene.items.filter(i => i.text === 'VICTORY').length, 1
+  );
+
+  const restart = scene.items.find(item =>
+    item.width === 210 &&
+    item.listenerCount('pointerup') === 1
+  );
+
+  assert.ok(restart);
+
+  const oldPlayer = scene.player;
+  const count = transitions.length;
+
+  restart.emit('pointerup');
+  restart.emit('pointerup');
+
+  assert.equal(transitions.length, count + 1);
+
+  f.create();
+
+  assert.equal(scene.dungeonFloor.number, 1);
+  assert.equal(scene.runWon, false);
+  assert.notEqual(scene.player, oldPlayer);
+  assert.equal(scene.player.inventory.count('potion'), 3);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+});
+
+test('M6-CDEF14: final floor death cannot produce victory', t => {
+  const f = fixture(t, ProdScene);
+
+  enterBossFloor(f);
+
+  const { scene } = f;
+  const boss = scene.enemyTurnSystem.enemies[0];
+
+  boss.takeDamage(boss.hp);
+  scene.player.takeDamage(scene.player.hp);
+  scene.update();
+
+  assert.equal(scene.runWon, false);
+  assert.equal(scene.combatPresentation.victory, false);
+  assert.equal(scene.combatPresentation.gameOver, true);
+  assert.equal(f.text('GAME OVER').text, 'GAME OVER');
 });

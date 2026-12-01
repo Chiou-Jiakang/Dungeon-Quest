@@ -266,3 +266,33 @@ M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待
 - Total tests: 234/234 PASS.
 - Production Build: PASS.
 - Browser smoke verification: OPERATOR CONFIRMED 3/3 PASS.
+
+## M6-C/D/E/F Dungeon Completion
+
+- Added floor three and Dungeon Guardian.
+- Added chests, deterministic enemy loot and collection.
+- Added two boss phases and phase-dependent attack damage.
+- Added victory conditions and restart flow.
+- Updated floor and scene regression assertions.
+- Added 14 automated system and scene integration tests.
+- Browser verification: partial smoke test; remaining cases deferred to M8.
+
+### M6-C/D/E/F 技術驗收
+
+- 既有回歸測試：234/234 PASS。
+- 新增測試：14/14 PASS。
+- 累計自動化測試：248/248 PASS。
+- 修正 Boss 標籤測試的文字前綴比對問題。
+- Production Build：PASS。
+- 瀏覽器精簡驗收：部分確認，其餘列入 M8。
+- Git Commit / Push：納入本次正式結案。
+
+## M6 最終里程碑紀錄
+
+- M6-A 至 M6-F 開發及技術結案完成。
+- 累計自動化測試：248/248 PASS。
+- Production Build：先前驗收通過。
+- 瀏覽器實測確認第三層、Boss 戰鬥、背包及死亡畫面。
+- Boss 第二階段、VICTORY、重新開始與尚未獨立確認的拾取流程，保留至 M8 人工驗收。
+- 本次為技術結案，未宣稱全部人工操作案例通過。
+- 下一階段：M7 UI/UX 與遊戲存檔。

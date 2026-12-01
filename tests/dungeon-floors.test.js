@@ -16,7 +16,7 @@ import EnemyTurnSystem from '../src/systems/EnemyTurnSystem.js';
 import PathfindingSystem from '../src/systems/PathfindingSystem.js';
 
 test('M6-AB01: floor database is immutable', () => {
-  assert.equal(DUNGEON_FLOORS.length, 2);
+  assert.equal(DUNGEON_FLOORS.length, 3);
   assert.equal(getDungeonFloor(1).level, FLOOR_01);
   assert.equal(getDungeonFloor(2).level, FLOOR_02);
 
@@ -29,7 +29,7 @@ test('M6-AB01: floor database is immutable', () => {
     assert.ok(Object.isFrozen(floor.enemies[0].patrolRoute));
   }
 
-  for (const n of [0, -1, 3, 1.5, NaN, '1']) {
+  for (const n of [0, -1, 4, 1.5, NaN, '1']) {
     assert.throws(() => getDungeonFloor(n));
   }
 });
@@ -79,7 +79,7 @@ test('M6-AB03: enemy configurations satisfy turn rules', () => {
     );
 
     assert.equal(turns.turn, 0);
-    assert.equal(turns.enemies.length, 2);
+    assert.equal(turns.enemies.length, floor.number === 3 ? 1 : 2);
   }
 
   assert.ok(
@@ -121,7 +121,7 @@ test('M6-AB05: dead players and unfinished final floor are blocked', () => {
   const player = new Player();
 
   assert.equal(
-    checkFloorExit(getDungeonFloor(2), player, []).reason,
+    checkFloorExit(getDungeonFloor(3), player, []).reason,
     'no-next-floor'
   );
 

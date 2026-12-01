@@ -38,11 +38,32 @@ export const FLOOR_02 = Object.freeze({
   playerStart: point(1, 1)
 });
 
+export const FLOOR_03_MAP = Object.freeze([
+  [1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,1,0,0,0,1,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,1,0,0,0,1,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1]
+].map(row => Object.freeze(row)));
+
+export const FLOOR_03 = Object.freeze({
+  id: 'floor-03',
+  name: 'Dungeon - Floor 03',
+  tileSize: 48,
+  width: 11,
+  height: 7,
+  map: FLOOR_03_MAP,
+  playerStart: point(1, 1)
+});
+
 export const DUNGEON_FLOORS = Object.freeze([
   freezeFloor({
     number: 1,
     level: FLOOR_01,
     exit: point(9, 5),
+    chest: point(1, 3),
     enemies: [
       {
         id: 'goblin-01',
@@ -62,7 +83,8 @@ export const DUNGEON_FLOORS = Object.freeze([
   freezeFloor({
     number: 2,
     level: FLOOR_02,
-    exit: null,
+    exit: point(9, 5),
+    chest: point(3, 1),
     enemies: [
       {
         id: 'orc-01',
@@ -85,6 +107,26 @@ export const DUNGEON_FLOORS = Object.freeze([
         defense: 5,
         detectionRange: 5,
         patrolRoute: [point(9,5), point(8,5)]
+      }
+    ]
+  }),
+
+  freezeFloor({
+    number: 3,
+    level: FLOOR_03,
+    exit: null,
+    chest: point(1, 3),
+    enemies: [
+      {
+        id: 'boss-01',
+        name: 'Dungeon Guardian',
+        x: 8,
+        y: 3,
+        maxHp: 100,
+        attack: 15,
+        defense: 5,
+        detectionRange: 12,
+        patrolRoute: []
       }
     ]
   })
@@ -123,4 +165,11 @@ export function checkFloorExit(floor, player, enemies) {
     ok: true,
     nextFloor: floor.number + 1
   };
+}
+
+export function checkDungeonVictory(floor, player, enemies) {
+  return floor.number === DUNGEON_FLOORS.length &&
+    player.isAlive() &&
+    enemies.some(enemy => enemy.id === 'boss-01') &&
+    enemies.every(enemy => !enemy.isAlive());
 }

@@ -2,7 +2,8 @@ import Phaser from "phaser";
 import { TILE_TYPES } from "../data/levels.js";
 import {
   getDungeonFloor,
-  checkFloorExit
+  checkFloorExit,
+  checkDungeonVictory
 } from '../data/dungeonFloors.js';
 import GridMap from "../systems/GridMap.js";
 import Player from "../entities/Player.js";
@@ -14,6 +15,7 @@ import PlayerHUD from '../ui/PlayerHUD.js';
 import PathPreview from '../ui/PathPreview.js';
 import CombatPresentation from '../ui/CombatPresentation.js';
 import InventoryView from '../ui/InventoryView.js';
+import FloorLoot from '../systems/FloorLoot.js';
 
 /**
  * DungeonScene
@@ -35,6 +37,7 @@ export default class DungeonScene extends Phaser.Scene {
     const continuation = this.pendingFloor ?? null;
     this.pendingFloor = null;
     this.floorTransitionPending = false;
+    this.runWon = false;
 
     this.dungeonFloor = getDungeonFloor(
       continuation?.number ?? 1
@@ -219,6 +222,10 @@ export default class DungeonScene extends Phaser.Scene {
 
     this.inventoryView.render(player);
 
+    this.floorLoot = new FloorLoot(this.dungeonFloor);
+    this.lootLabels = new Map();
+    this.renderLoot();
+
     this.inputSystem = new InputSystem();
     this.bindMovementInput();
 
@@ -277,7 +284,21 @@ export default class DungeonScene extends Phaser.Scene {
       view.render();
     }
 
-    if (!this.player.isAlive()) {
+    if (!this.runWon &&
+        checkDungeonVictory(
+          this.dungeonFloor,
+          this.player,
+          this.enemyTurnSystem?.enemies ?? []
+        )) {
+      this.runWon = true;
+      this.pathPreview?.destroy();
+      this.pathPreview = null;
+      this.combatPresentation?.showVictory(
+        this.enemyTurnSystem.turn
+      );
+    }
+
+    if (!this.player.isAlive() && !this.runWon) {
       this.combatPresentation?.showGameOver(
         this.enemyTurnSystem?.turn ?? 0
       );
@@ -285,7 +306,7 @@ export default class DungeonScene extends Phaser.Scene {
   }
 
   handleInventoryAction(id) {
-    if (this.floorTransitionPending ||
+    if (this.runWon || this.floorTransitionPending ||
         !this.enemyTurnSystem ||
         !this.player.isAlive()) {
       return null;
@@ -324,8 +345,87 @@ export default class DungeonScene extends Phaser.Scene {
     return result;
   }
 
+  renderLoot() {
+    if (!this.floorLoot || !this.lootLabels) return;
+
+    const groups = new Map();
+
+    for (const entry of this.floorLoot.entries) {
+      const key = entry.x + ',' + entry.y;
+      const group = groups.get(key) ?? [];
+      group.push(entry);
+      groups.set(key, group);
+    }
+
+    for (const [key, label] of this.lootLabels) {
+      if (!groups.has(key)) {
+        label.destroy();
+        this.lootLabels.delete(key);
+      }
+    }
+
+    for (const [key, group] of groups) {
+      const entry = group[0];
+
+      const text = group.length > 1
+        ? 'C: LOOT'
+        : entry.kind === 'chest'
+          ? 'C: CHEST'
+          : 'C: POT';
+
+      const existing = this.lootLabels.get(key);
+
+      if (existing) {
+        if (existing.text !== text) {
+          existing.setText(text);
+        }
+        continue;
+      }
+
+      const world = this.gridMap.toWorldPosition(
+        entry.x, entry.y
+      );
+
+      const label = this.add.text(
+        world.x, world.y + 17, text, {
+          fontFamily: 'Arial',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#e6c979'
+        }
+      ).setOrigin(0.5);
+
+      this.lootLabels.set(key, label);
+    }
+  }
+
+  tryCollectLoot() {
+    if (this.runWon ||
+        this.floorTransitionPending ||
+        !this.floorLoot ||
+        !this.player.isAlive()) {
+      return { ok: false, reason: 'inactive' };
+    }
+
+    const result = this.floorLoot.collect(this.player);
+
+    if (result.ok) {
+      this.renderLoot();
+      this.syncPlayerPresentation();
+      this.movementText.setText(
+        'Loot: +' + result.quantity + ' potion'
+      );
+    } else {
+      this.movementText.setText(
+        'Loot blocked: ' + result.reason
+      );
+    }
+
+    return result;
+  }
+
   tryDescendFloor() {
-    if (this.floorTransitionPending ||
+    if (this.runWon || this.floorTransitionPending ||
         !this.enemyTurnSystem) {
       return { ok: false, reason: 'transition-pending' };
     }
@@ -382,9 +482,19 @@ export default class DungeonScene extends Phaser.Scene {
         target?.closest?.('input, textarea, select, [contenteditable="true"]')
       )
         return;
-      if (this.floorTransitionPending) return;
+      if (this.runWon || this.floorTransitionPending) return;
 
       const key = event.key.toLowerCase();
+
+      if (key === 'c') {
+        event.preventDefault();
+
+        if (!event.repeat) {
+          this.tryCollectLoot();
+        }
+
+        return;
+      }
 
       if (key === 'e') {
         event.preventDefault();
@@ -442,6 +552,13 @@ export default class DungeonScene extends Phaser.Scene {
       }
 
       this.combatPresentation?.record(result);
+
+      const dropped = this.floorLoot.record(
+        result, this.enemyTurnSystem.enemies
+      );
+
+      if (dropped > 0) this.renderLoot();
+
       this.syncPlayerPresentation();
 
       if (result.combatEvents.length > 0) {
@@ -461,6 +578,7 @@ export default class DungeonScene extends Phaser.Scene {
         let message = `Combat: dealt ${dealt} | took ${taken}`;
 
         if (defeated) message += ' | defeated';
+        if (dropped > 0) message += ' | loot dropped';
 
         if (result.progression?.gained > 0) {
           message += ` | +${result.progression.gained} EXP`;
@@ -483,6 +601,14 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+
+      for (const label of this.lootLabels?.values() ?? []) {
+        label.destroy();
+      }
+
+      this.lootLabels?.clear();
+      this.lootLabels = null;
+      this.floorLoot = null;
 
       this.inventoryView?.destroy();
       this.inventoryView = null;
