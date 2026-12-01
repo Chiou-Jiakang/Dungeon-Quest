@@ -422,3 +422,30 @@ M3 無傷害的暫行行為由本階段取代。
 
 完整戰鬥日誌、傷害動畫及死亡介面
 留待 M4-D/E/F 完成。
+
+## M4-D/E/F 戰鬥呈現架構
+
+CombatSystem 維持傷害及死亡判定責任。
+EnemyTurnSystem 維持回合順序及事件產生責任。
+
+DungeonScene 將 combatEvents 傳入
+CombatPresentation，再同步 HUD 與敵人畫面。
+
+CombatPresentation 只讀取角色資料，
+不直接修改 HP、位置、傷害或回合狀態。
+
+日誌最多保留五筆事件。
+特效最多保留十二組。
+以場景 delta 更新及清除短暫畫面資源，
+不另外建立瀏覽器計時器。
+
+玩家死亡後，Game Over 介面只建立一次。
+重新開始透過 Phaser Scene restart，
+由 DungeonScene.create 重建玩家與敵人。
+
+場景退出時執行可重複呼叫的資源清理。
+既有靜態地形尋路預覽暫時保留。
+
+M4-D/E/F 瀏覽器驗收：操作者確認 8/8 PASS（正式版 4/4、開發版死亡及重啟 4/4）。
+
+M4 架構驗收完成。角色成長與背包模組留待 M5。

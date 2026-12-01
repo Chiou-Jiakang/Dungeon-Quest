@@ -171,6 +171,10 @@ function fixture(t, Scene = DevScene) {
   const transitions = [];
 
   scene.scene = {
+    restart() {
+      transitions.push('DungeonScene:restart');
+      scene.events.emit('shutdown');
+    },
     start(name) {
       transitions.push(name);
       scene.events.emit('shutdown');
@@ -744,4 +748,280 @@ test('M4-ABC15: lethal combat updates HUD and blocks input', t => {
   assert.equal(e.hp, 32);
   assert.equal(scene.enemyTurnSystem.turn, 1);
   assert.equal(scene.movementText.text, 'Blocked: dead');
+});
+
+test('M4-DEF01: combat presentation initializes empty', t => {
+  const { scene, text } = fixture(t, ProdScene);
+
+  assert.equal(text('COMBAT LOG').text, 'COMBAT LOG');
+  assert.equal(text('No combat yet.').text, 'No combat yet.');
+  assert.deepEqual(scene.combatPresentation.entries, []);
+  assert.equal(scene.combatPresentation.effectCount, 0);
+  assert.equal(scene.combatPresentation.gameOver, false);
+});
+
+test('M4-DEF02: attack events enter log in turn order', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 0);
+
+  assert.deepEqual(scene.combatPresentation.entries, [
+    'T1 Player -> E1\n8 damage',
+    'T1 E1 -> Player\n1 damage'
+  ]);
+
+  assert.equal(scene.combatPresentation.effectCount, 2);
+
+  const copy = scene.combatPresentation.entries;
+  copy.length = 0;
+
+  assert.equal(scene.combatPresentation.entries.length, 2);
+});
+
+test('M4-DEF03: invalid moves and cooldown do not add logs', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  key('a', 0);
+
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(scene.combatPresentation.entries.length, 0);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 150);
+
+  const before = scene.combatPresentation.entries;
+
+  key('d', 200);
+
+  assert.deepEqual(scene.combatPresentation.entries, before);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+});
+
+test('M4-DEF04: combat log retains only five recent entries', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.enemyTurnSystem.enemies[1].takeDamage(40);
+  scene.update();
+
+  key('d', 0);
+  key('d', 150);
+  key('d', 300);
+
+  const entries = scene.combatPresentation.entries;
+
+  assert.equal(entries.length, 5);
+  assert.equal(entries[0], 'T1 E1 -> Player\n1 damage');
+  assert.equal(entries.at(-1), 'T3 E1 -> Player\n1 damage');
+});
+
+test('M4-DEF05: damage numbers use defender grid position', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 0);
+
+  const enemyWorld = scene.gridMap.toWorldPosition(8, 5);
+  const playerWorld = scene.gridMap.toWorldPosition(7, 5);
+
+  const dealt = text('-8');
+  const taken = text('-1');
+
+  assert.equal(dealt.x, enemyWorld.x);
+  assert.equal(dealt.y, enemyWorld.y - 22);
+
+  assert.equal(taken.x, playerWorld.x);
+  assert.equal(taken.y, playerWorld.y - 22);
+});
+
+test('M4-DEF06: damage floats upward and flash expires', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 0);
+
+  const label = text('-8');
+  const before = label.y;
+
+  const flashes = scene.items.filter(
+    item => item.width === 38 && item.height === 38
+  );
+
+  assert.equal(flashes.length, 2);
+
+  scene.update(100, 100);
+
+  assert.ok(label.y < before);
+  assert.equal(label.destroyCount, 0);
+
+  scene.update(200, 100);
+
+  assert.ok(flashes.every(item => item.visible === false));
+});
+
+test('M4-DEF07: effects expire without duplicate turns', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 0);
+
+  const label = text('-8');
+  const entries = scene.combatPresentation.entries;
+
+  scene.update(700, 700);
+  scene.update(800, 100);
+
+  assert.equal(scene.combatPresentation.effectCount, 0);
+  assert.equal(label.destroyCount, 1);
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+  assert.deepEqual(scene.combatPresentation.entries, entries);
+});
+
+test('M4-DEF08: lethal hit is logged without retaliation', t => {
+  const { scene, key } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.enemyTurnSystem.enemies[1].takeDamage(40);
+  scene.update();
+
+  for (let i = 0; i < 5; i++) {
+    key('d', i * 150);
+  }
+
+  assert.equal(scene.enemyTurnSystem.enemies[0].hp, 0);
+  assert.equal(scene.player.hp, 96);
+
+  assert.equal(
+    scene.combatPresentation.entries.at(-1),
+    'T5 Player -> E1\n8 damage | defeated'
+  );
+
+  key('d', 750);
+
+  verifyPosition(scene, 8, 5);
+});
+
+test('M4-DEF09: lethal combat opens game over once', t => {
+  const { scene, key, text } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.player.takeDamage(99);
+  scene.update();
+
+  key('d', 0);
+
+  assert.equal(scene.player.hp, 0);
+  assert.equal(scene.combatPresentation.gameOver, true);
+  assert.equal(text('GAME OVER').text, 'GAME OVER');
+  assert.equal(text('Run ended.').text, 'Run ended. Turn 1');
+
+  key('d', 150);
+  scene.update();
+
+  assert.equal(scene.enemyTurnSystem.turn, 1);
+
+  assert.equal(
+    scene.items.filter(item => item.text === 'GAME OVER').length,
+    1
+  );
+});
+
+test('M4-DEF10: development death uses the same overlay', t => {
+  const { scene, key, text } = fixture(t, DevScene);
+
+  for (let i = 0; i < 4; i++) {
+    key('k', i);
+  }
+
+  assert.equal(scene.combatPresentation.gameOver, true);
+  assert.equal(text('Run ended.').text, 'Run ended. Turn 0');
+
+  key('h', 200);
+  scene.update();
+
+  assert.equal(scene.player.hp, 0);
+
+  assert.equal(
+    scene.items.filter(item => item.text === 'GAME OVER').length,
+    1
+  );
+});
+
+test('M4-DEF11: restart resets run and keyboard listeners', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, keyboard, transitions } = f;
+
+  const oldPlayer = scene.player;
+  const oldPresentation = scene.combatPresentation;
+
+  scene.player.takeDamage(100);
+  scene.update();
+
+  const restart = scene.items.find(
+    item => item.width === 210 &&
+      item.listenerCount('pointerup') === 1
+  );
+
+  assert.ok(restart);
+
+  restart.emit('pointerup');
+  restart.emit('pointerup');
+
+  assert.deepEqual(transitions, ['DungeonScene:restart']);
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+  assert.equal(scene.combatPresentation, null);
+  assert.equal(restart.destroyCount, 1);
+
+  f.create();
+
+  assert.notEqual(scene.player, oldPlayer);
+  assert.notEqual(scene.combatPresentation, oldPresentation);
+  assert.equal(scene.player.hp, 100);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+  assert.deepEqual(scene.combatPresentation.entries, []);
+  assert.equal(scene.combatPresentation.gameOver, false);
+
+  verifyPosition(scene, 1, 1);
+
+  assert.ok(
+    scene.enemyTurnSystem.enemies.every(e => e.hp === e.maxHp)
+  );
+});
+
+test('M4-DEF12: active effects and log dispose idempotently', t => {
+  const { scene, key, text, keyboard } = fixture(t, ProdScene);
+
+  scene.player.setPosition(7, 5);
+  scene.update();
+
+  key('d', 0);
+
+  const presentation = scene.combatPresentation;
+  const damageLabel = text('-8');
+  const logTitle = text('COMBAT LOG');
+
+  scene.events.emit('shutdown');
+  scene.events.emit('destroy');
+
+  presentation.destroy();
+  presentation.update(1000);
+
+  assert.equal(scene.combatPresentation, null);
+  assert.equal(presentation.effectCount, 0);
+  assert.equal(damageLabel.destroyCount, 1);
+  assert.equal(logTitle.destroyCount, 1);
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+  assert.doesNotThrow(() => scene.update());
 });

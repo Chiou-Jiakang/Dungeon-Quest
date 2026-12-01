@@ -186,3 +186,21 @@
 - 累計自動化測試：182/182 PASS。
 - Production Build：PASS。
 - 瀏覽器人工驗收：操作者確認 4/4 PASS。
+
+## M4-D/E/F 戰鬥呈現
+
+### Added
+
+- CombatPresentation 戰鬥呈現模組。
+- 戰鬥事件日誌、浮動傷害及受傷提示。
+- GAME OVER 與 RESTART RUN。
+- 12 項戰鬥呈現及生命週期測試。
+
+### Verified
+
+- 自動化測試：194/194 PASS。
+- Production Build：PASS。
+
+M4-D/E/F 瀏覽器驗收：操作者確認 8/8 PASS（正式版 4/4、開發版死亡及重啟 4/4）。
+
+M4 完成既定功能與驗收，下一階段為 M5。

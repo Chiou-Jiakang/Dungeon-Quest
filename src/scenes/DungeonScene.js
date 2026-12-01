@@ -8,6 +8,7 @@ import EnemyView from '../ui/EnemyView.js';
 import InputSystem from '../systems/InputSystem.js';
 import PlayerHUD from '../ui/PlayerHUD.js';
 import PathPreview from '../ui/PathPreview.js';
+import CombatPresentation from '../ui/CombatPresentation.js';
 
 /**
  * DungeonScene
@@ -185,6 +186,10 @@ export default class DungeonScene extends Phaser.Scene {
       )
     );
 
+    this.combatPresentation = new CombatPresentation(
+      this, grid, player, enemies
+    );
+
     this.inputSystem = new InputSystem();
     this.bindMovementInput();
 
@@ -212,7 +217,8 @@ export default class DungeonScene extends Phaser.Scene {
     });
   }
 
-  update() {
+  update(time, delta = 0) {
+    this.combatPresentation?.update(delta);
     this.syncPlayerPresentation();
   }
 
@@ -239,6 +245,12 @@ export default class DungeonScene extends Phaser.Scene {
 
     for (const view of this.enemyViews ?? []) {
       view.render();
+    }
+
+    if (!this.player.isAlive()) {
+      this.combatPresentation?.showGameOver(
+        this.enemyTurnSystem?.turn ?? 0
+      );
     }
   }
 
@@ -286,6 +298,7 @@ export default class DungeonScene extends Phaser.Scene {
         return;
       }
 
+      this.combatPresentation?.record(result);
       this.syncPlayerPresentation();
 
       if (result.combatEvents.length > 0) {
@@ -318,6 +331,9 @@ export default class DungeonScene extends Phaser.Scene {
       this.events.off("shutdown", cleanup);
       this.events.off("destroy", cleanup);
       input.reset();
+
+      this.combatPresentation?.destroy();
+      this.combatPresentation = null;
 
       for (const view of this.enemyViews ?? []) {
         view.destroy();
