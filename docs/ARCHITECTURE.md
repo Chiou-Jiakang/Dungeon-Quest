@@ -563,3 +563,17 @@ CombatPresentation 共用勝利及失敗畫面的生命週期。
 - Boss 第二階段、VICTORY、重新開始與尚未獨立確認的拾取流程，保留至 M8 人工驗收。
 - 本次為技術結案，未宣稱全部人工操作案例通過。
 - 下一階段：M7 UI/UX 與遊戲存檔。
+
+## M7-A/B 角色快照與存檔核心
+
+- Player.toSaveData / fromSaveData 保留基礎屬性及角色狀態。
+- Inventory.fromSlots 保留背包格順序與物品堆疊。
+- SaveSystem 採 version 1 的樓層起點 Checkpoint。
+- 驗證存檔版本、樓層、生命值、經驗值及裝備資料。
+- 支援損壞存檔及儲存空間存取錯誤處理。
+- 存檔讀寫使用可注入的 Storage 介面。
+- 新增 12 項存檔核心測試。
+- 累計自動化測試：260/260 PASS。
+- Production Build：PASS。
+- 真實瀏覽器 LocalStorage 與主選單整合留待 M7-C。
+- 尚不支援樓層中途完整世界狀態存檔。

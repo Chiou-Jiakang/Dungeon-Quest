@@ -112,4 +112,34 @@ export default class Inventory {
 
     return true;
   }
+
+
+  static fromSlots(slots, capacity = 12) {
+    const inventory = new Inventory(capacity);
+
+    if (!Array.isArray(slots) ||
+        slots.length > capacity) {
+      throw new RangeError('Invalid saved inventory.');
+    }
+
+    inventory.#slots = slots.map(slot => {
+      if (!slot || typeof slot !== 'object') {
+        throw new TypeError('Invalid saved slot.');
+      }
+
+      const item = getItem(slot.id);
+      requireQuantity(slot.quantity);
+
+      if (slot.quantity > item.maxStack) {
+        throw new RangeError('Invalid saved stack.');
+      }
+
+      return {
+        id: item.id,
+        quantity: slot.quantity
+      };
+    });
+
+    return inventory;
+  }
 }

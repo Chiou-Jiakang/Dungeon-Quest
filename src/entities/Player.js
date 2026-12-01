@@ -288,4 +288,89 @@ export default class Player {
     this.#hp += applied;
     return applied;
   }
+
+
+  toSaveData() {
+    return {
+      x: this.#x,
+      y: this.#y,
+      hp: this.#hp,
+      maxHp: this.#maxHp,
+      attack: this.#attack,
+      defense: this.#defense,
+      level: this.#level,
+      exp: this.#exp,
+      inventory: this.#inventory.slots.map(
+        slot => ({ ...slot })
+      ),
+      equipment: { ...this.#equipment }
+    };
+  }
+
+  static fromSaveData(data) {
+    if (!data || typeof data !== 'object' ||
+        Array.isArray(data)) {
+      throw new TypeError('Invalid saved player.');
+    }
+
+    for (const key of [
+      'x', 'y', 'hp', 'maxHp',
+      'attack', 'defense', 'level', 'exp'
+    ]) {
+      requireInteger(data[key], key);
+    }
+
+    const player = new Player({
+      x: data.x,
+      y: data.y,
+      maxHp: data.maxHp,
+      attack: data.attack,
+      defense: data.defense,
+      level: data.level,
+      exp: data.exp
+    });
+
+    if (data.hp > player.maxHp) {
+      throw new RangeError('Saved HP exceeds maximum.');
+    }
+
+    const threshold =
+      100n + 50n * (BigInt(player.level) - 1n);
+
+    if (BigInt(player.exp) >= threshold) {
+      throw new RangeError('Invalid saved experience.');
+    }
+
+    player.#inventory = Inventory.fromSlots(
+      data.inventory, 12
+    );
+
+    if (!data.equipment ||
+        typeof data.equipment !== 'object' ||
+        Array.isArray(data.equipment)) {
+      throw new TypeError('Invalid saved equipment.');
+    }
+
+    for (const slot of ['weapon', 'armor']) {
+      const id = data.equipment[slot];
+
+      if (id === null) continue;
+
+      const item = getItem(id);
+
+      if (item.type !== 'equipment' ||
+          item.slot !== slot) {
+        throw new RangeError('Invalid equipment slot.');
+      }
+
+      player.#equipment[slot] = id;
+    }
+
+    requireInteger(player.attack, 'effective attack');
+    requireInteger(player.defense, 'effective defense');
+
+    player.#hp = data.hp;
+
+    return player;
+  }
 }

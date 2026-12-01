@@ -12,7 +12,7 @@ Dungeon Quest 是一款以 JavaScript、Phaser 與 Vite 開發的
 - 開發起始日期：2026-11-25
 - 目前版本：0.0.0（Development Build）
 - 正式發布目標：v1.0.0
-- 開發狀態：M0 至 M6 技術結案；進入 M7 開發。
+- 開發狀態：M0 至 M6 技術結案；M7-A/B 存檔核心完成。
 - 開發模式：單人獨立開發
 - 遊戲類型：2D 俯視角地下城 RPG
 
@@ -375,3 +375,17 @@ M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待
 - Boss 第二階段、VICTORY、重新開始與尚未獨立確認的拾取流程，保留至 M8 人工驗收。
 - 本次為技術結案，未宣稱全部人工操作案例通過。
 - 下一階段：M7 UI/UX 與遊戲存檔。
+
+## M7-A/B 角色快照與存檔核心
+
+- Player.toSaveData / fromSaveData 保留基礎屬性及角色狀態。
+- Inventory.fromSlots 保留背包格順序與物品堆疊。
+- SaveSystem 採 version 1 的樓層起點 Checkpoint。
+- 驗證存檔版本、樓層、生命值、經驗值及裝備資料。
+- 支援損壞存檔及儲存空間存取錯誤處理。
+- 存檔讀寫使用可注入的 Storage 介面。
+- 新增 12 項存檔核心測試。
+- 累計自動化測試：260/260 PASS。
+- Production Build：PASS。
+- 真實瀏覽器 LocalStorage 與主選單整合留待 M7-C。
+- 尚不支援樓層中途完整世界狀態存檔。
