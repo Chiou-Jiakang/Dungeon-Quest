@@ -1,5 +1,9 @@
 import Phaser from "phaser";
-import { FLOOR_01, TILE_TYPES } from "../data/levels.js";
+import { TILE_TYPES } from "../data/levels.js";
+import {
+  getDungeonFloor,
+  checkFloorExit
+} from '../data/dungeonFloors.js';
 import GridMap from "../systems/GridMap.js";
 import Player from "../entities/Player.js";
 import Enemy from '../entities/Enemy.js';
@@ -28,7 +32,15 @@ export default class DungeonScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor("#101218");
 
-    const level = FLOOR_01;
+    const continuation = this.pendingFloor ?? null;
+    this.pendingFloor = null;
+    this.floorTransitionPending = false;
+
+    this.dungeonFloor = getDungeonFloor(
+      continuation?.number ?? 1
+    );
+
+    const level = this.dungeonFloor.level;
     const offsetX = (width - level.width * level.tileSize) / 2;
     const offsetY = Math.min(100, height - level.height * level.tileSize - 204);
 
@@ -72,14 +84,34 @@ export default class DungeonScene extends Phaser.Scene {
     if (!grid.isWalkable(start.x, start.y)) {
       throw new Error("Invalid player starting position.");
     }
-    // 每次進入地下城都建立新的玩家物件；存檔機制留待後續。
-    this.player = new Player({ x: start.x, y: start.y });
+    if (continuation) {
+      this.player = continuation.player;
+      this.player.setPosition(start.x, start.y);
+    } else {
+      this.player = new Player({
+        x: start.x,
+        y: start.y
+      });
+
+      // Starter items are granted only once per run.
+      this.player.inventory.add('potion', 3);
+      this.player.inventory.add('sword');
+      this.player.inventory.add('armor');
+    }
+
     const player = this.player;
 
-    // M5 starter items; reset on a new run.
-    player.inventory.add('potion', 3);
-    player.inventory.add('sword');
-    player.inventory.add('armor');
+    // Keep the exit independent of terrain and path colors.
+    if (this.dungeonFloor.exit) {
+      const exit = this.dungeonFloor.exit;
+      const world = grid.toWorldPosition(exit.x, exit.y);
+
+      this.add.text(world.x, world.y, 'E: EXIT', {
+        fontFamily: 'Arial',
+        fontSize: '11px',
+        color: '#e6c979'
+      }).setOrigin(0.5);
+    }
     const position = player.getPosition();
     const playerPosition = grid.toWorldPosition(position.x, position.y);
 
@@ -154,30 +186,15 @@ export default class DungeonScene extends Phaser.Scene {
     });
 
     backButton.once("pointerup", () => {
-      this.scene.start("MenuScene");
+      if (!this.floorTransitionPending) {
+        this.scene.start("MenuScene");
+      }
     });
 
     // M3-D/E: enemies and turn-based movement.
-    const enemies = [
-      new Enemy({
-        id: 'goblin-01',
-        x: 8,
-        y: 5,
-        patrolRoute: [
-          { x: 8, y: 5 },
-          { x: 9, y: 5 }
-        ]
-      }),
-      new Enemy({
-        id: 'goblin-02',
-        x: 9,
-        y: 3,
-        patrolRoute: [
-          { x: 9, y: 3 },
-          { x: 9, y: 4 }
-        ]
-      })
-    ];
+    const enemies = this.dungeonFloor.enemies.map(
+      config => new Enemy(config)
+    );
 
     this.enemyTurnSystem = new EnemyTurnSystem(
       grid, player, enemies
@@ -268,7 +285,9 @@ export default class DungeonScene extends Phaser.Scene {
   }
 
   handleInventoryAction(id) {
-    if (!this.enemyTurnSystem || !this.player.isAlive()) {
+    if (this.floorTransitionPending ||
+        !this.enemyTurnSystem ||
+        !this.player.isAlive()) {
       return null;
     }
 
@@ -305,6 +324,51 @@ export default class DungeonScene extends Phaser.Scene {
     return result;
   }
 
+  tryDescendFloor() {
+    if (this.floorTransitionPending ||
+        !this.enemyTurnSystem) {
+      return { ok: false, reason: 'transition-pending' };
+    }
+
+    const result = checkFloorExit(
+      this.dungeonFloor,
+      this.player,
+      this.enemyTurnSystem.enemies
+    );
+
+    if (!result.ok) {
+      const messages = {
+        dead: 'Floor: player is dead.',
+        'not-at-exit': 'Floor: stand on the exit.',
+        'enemies-remain': 'Floor: enemies remain.',
+        'no-next-floor': 'Floor: no next floor yet.'
+      };
+
+      this.movementText.setText(
+        messages[result.reason]
+      );
+
+      return result;
+    }
+
+    this.floorTransitionPending = true;
+
+    this.pendingFloor = {
+      number: result.nextFloor,
+      player: this.player
+    };
+
+    try {
+      this.scene.restart();
+    } catch (error) {
+      this.pendingFloor = null;
+      this.floorTransitionPending = false;
+      throw error;
+    }
+
+    return result;
+  }
+
   bindMovementInput() {
     // 使用原生 KeyboardEvent，保留長按重複事件；冷卻統一由 InputSystem 管理。
     // 只在地下城場景有效，離開時解除同一個 listener。
@@ -318,7 +382,19 @@ export default class DungeonScene extends Phaser.Scene {
         target?.closest?.('input, textarea, select, [contenteditable="true"]')
       )
         return;
+      if (this.floorTransitionPending) return;
+
       const key = event.key.toLowerCase();
+
+      if (key === 'e') {
+        event.preventDefault();
+
+        if (!event.repeat) {
+          this.tryDescendFloor();
+        }
+
+        return;
+      }
 
       const itemId = {
         '1': 'potion',

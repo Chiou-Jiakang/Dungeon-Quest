@@ -255,3 +255,14 @@ M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待
 - Inventory browser smoke tests: 3/3 PASS.
 - M5 milestones: 6/6 completed.
 - Next milestone: M6 Dungeon Floors and Boss.
+
+## M6-A/B Dungeon Floors
+
+- Added immutable dungeon floor configurations.
+- Added floor two and stronger enemies.
+- Added gated floor transition with E.
+- Preserved the player instance across floors.
+- Added 10 automated tests.
+- Total tests: 234/234 PASS.
+- Production Build: PASS.
+- Browser smoke verification: OPERATOR CONFIRMED 3/3 PASS.

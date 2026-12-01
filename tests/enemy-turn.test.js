@@ -1194,3 +1194,180 @@ test('M5-DEF18: inventory buttons and scene cleanup are integrated', t => {
   assert.equal(scene.enemyTurnSystem.turn, 0);
   assert.equal(keyboard.listenerCount('keydown'), 1);
 });
+
+test('M6-AB06: new runs initialize floor one and exit', t => {
+  const { scene, text } = fixture(t, ProdScene);
+
+  assert.equal(scene.dungeonFloor.number, 1);
+  assert.equal(scene.player.inventory.usedSlots, 3);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+
+  assert.equal(text('E: EXIT').text, 'E: EXIT');
+});
+
+test('M6-AB07: exit rejection consumes no turns', t => {
+  const { scene, key, transitions } = fixture(t, ProdScene);
+
+  key('e', 0);
+
+  assert.equal(
+    scene.movementText.text,
+    'Floor: stand on the exit.'
+  );
+
+  scene.player.setPosition(9, 5);
+  scene.update();
+
+  key('e', 150);
+
+  assert.equal(
+    scene.movementText.text,
+    'Floor: enemies remain.'
+  );
+
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(transitions.length, 0);
+});
+
+test('M6-AB08: floor transition preserves full player state', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key, transitions, keyboard } = f;
+
+  const player = scene.player;
+
+  player.inventory.remove('potion');
+  player.useItem('sword');
+  player.useItem('armor');
+  player.gainExperience(120);
+  player.takeDamage(17);
+
+  const expected = {
+    hp: player.hp,
+    maxHp: player.maxHp,
+    attack: player.attack,
+    defense: player.defense,
+    level: player.level,
+    exp: player.exp,
+    slots: player.inventory.slots,
+    equipment: player.equipment
+  };
+
+  const oldGrid = scene.gridMap;
+  const oldEnemies = scene.enemyTurnSystem.enemies;
+
+  for (const enemy of oldEnemies) {
+    enemy.takeDamage(enemy.hp);
+  }
+
+  player.setPosition(9, 5);
+  scene.update();
+
+  key('e', 0);
+
+  assert.deepEqual(transitions, ['DungeonScene:restart']);
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+
+  f.create();
+
+  assert.equal(scene.dungeonFloor.number, 2);
+  assert.equal(scene.player, player);
+  assert.notEqual(scene.gridMap, oldGrid);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+
+  verifyPosition(scene, 1, 1);
+
+  assert.deepEqual({
+    hp: player.hp,
+    maxHp: player.maxHp,
+    attack: player.attack,
+    defense: player.defense,
+    level: player.level,
+    exp: player.exp,
+    slots: player.inventory.slots,
+    equipment: player.equipment
+  }, expected);
+
+  assert.ok(scene.enemyTurnSystem.enemies.every(
+    enemy => enemy.isAlive() && !oldEnemies.includes(enemy)
+  ));
+
+  assert.equal(scene.enemyTurnSystem.enemies[0].maxHp, 65);
+  assert.equal(f.text('No combat yet').text, 'No combat yet.');
+});
+
+test('M6-AB09: floor transition ignores repeated input', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key, transitions } = f;
+
+  for (const enemy of scene.enemyTurnSystem.enemies) {
+    enemy.takeDamage(enemy.hp);
+  }
+
+  scene.player.setPosition(9, 5);
+  scene.update();
+
+  key('e', 0, { repeat: true });
+
+  assert.equal(transitions.length, 0);
+
+  key('e', 150);
+
+  assert.equal(transitions.length, 1);
+
+  assert.equal(
+    scene.tryDescendFloor().reason,
+    'transition-pending'
+  );
+
+  f.create();
+
+  assert.equal(scene.dungeonFloor.number, 2);
+
+  key('e', 300);
+
+  assert.equal(
+    scene.movementText.text,
+    'Floor: no next floor yet.'
+  );
+
+  assert.equal(transitions.length, 1);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+});
+
+test('M6-AB10: fresh run after floor two resets player and inventory', t => {
+  const f = fixture(t, ProdScene);
+  const { scene, key, keyboard } = f;
+
+  const original = scene.player;
+
+  original.useItem('sword');
+  original.gainExperience(100);
+
+  for (const enemy of scene.enemyTurnSystem.enemies) {
+    enemy.takeDamage(enemy.hp);
+  }
+
+  original.setPosition(9, 5);
+
+  key('e', 0);
+  f.create();
+
+  assert.equal(scene.dungeonFloor.number, 2);
+
+  scene.events.emit('shutdown');
+  f.create();
+
+  assert.equal(scene.dungeonFloor.number, 1);
+  assert.notEqual(scene.player, original);
+  assert.equal(scene.player.hp, 100);
+  assert.equal(scene.player.level, 1);
+  assert.equal(scene.player.attack, 10);
+  assert.equal(scene.player.defense, 5);
+  assert.equal(scene.player.exp, 0);
+  assert.equal(scene.player.inventory.count('potion'), 3);
+  assert.equal(scene.player.inventory.usedSlots, 3);
+  assert.equal(scene.player.equipment.weapon, null);
+  assert.equal(scene.enemyTurnSystem.turn, 0);
+  assert.equal(keyboard.listenerCount('keydown'), 1);
+});
