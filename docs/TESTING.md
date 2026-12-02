@@ -1,5 +1,27 @@
 # Dungeon Quest 測試紀錄
 
+## M8 最終技術驗收（2026-12-02）
+
+- Node.js 自動化回歸：286/286 PASS。
+- Microsoft Edge 端對端驗收：12/12 PASS。
+- 合計驗收案例：298/298 PASS。
+- 瀏覽器頁面例外錯誤：0。
+- 正式建置及 QA 觀測介面排除：PASS。
+- Production / Full npm audit：0 個已知相依套件漏洞。
+- JavaScript 正式建置總容量：1416088 bytes。
+- 遊戲程式與第三方 vendor 已分割。
+- 第三方授權資訊及 QA 證據已保存。
+
+完整通關在具備唯讀觀測介面的 QA 建置執行；未修改的正式建置已驗證啟動及新遊戲。死亡情境使用獨立低 HP 測試存檔。
+
+音效開關與 Web Audio 排程已通過；實際喇叭聆聽、完整遊戲平衡、手機操作及跨瀏覽器相容性未全面驗證。
+
+Vendor 容量仍可能觸發 Vite 警告。LocalStorage 不提供防竄改保證。自動化測試通過率不等於程式碼覆蓋率或全面安全稽核。
+
+下一階段：M9 v1.0.0 正式發布。
+
+以下各章節保留歷史驗收狀態，不代表最新結論。
+
 ## 1. 測試環境
 
 - 作業系統：Windows。
@@ -994,3 +1016,23 @@ M6-AB01、AB03、AB05、AB09 的部分斷言
 
 依本次 Node.js Test Runner 與正式建置結果紀錄。
 模擬音訊測試不等同實際音訊聆聽驗收。
+
+
+## M8-B 瀏覽器端對端驗收明細
+
+| ID | 測試項目 | 結果 |
+| --- | --- | --- |
+| E2E01 | Production startup and new game | PASS |
+| E2E02 | Starter state and HUD | PASS |
+| E2E03 | Path preview and wall collision | PASS |
+| E2E04 | Mouse and keyboard equipment controls | PASS |
+| E2E05 | Mute and native audio scheduling | PASS |
+| E2E06 | Chest rewards and potion use | PASS |
+| E2E07 | Floor one combat and transition | PASS |
+| E2E08 | Reload and checkpoint recovery | PASS |
+| E2E09 | Floor two combat and transition | PASS |
+| E2E10 | Boss phases and victory | PASS |
+| E2E11 | Victory clears save and restart resets run | PASS |
+| E2E12 | Death, corrupt save rejection and clearing | PASS |
+
+驗收證據位於 docs/qa/m8/。

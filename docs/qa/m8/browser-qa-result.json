@@ -1,0 +1,66 @@
+{
+  "results": [
+    {
+      "id": "E2E01",
+      "message": "Production startup and new game",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E02",
+      "message": "Starter state and HUD",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E03",
+      "message": "Path preview and wall collision",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E04",
+      "message": "Mouse and keyboard equipment controls",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E05",
+      "message": "Mute and native audio scheduling",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E07",
+      "message": "Floor one combat and transition",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E08",
+      "message": "Reload and checkpoint recovery",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E09",
+      "message": "Floor two combat and transition",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E10",
+      "message": "Boss phases and victory",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E06",
+      "message": "Chest rewards and potion use",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E11",
+      "message": "Victory clears save and restart resets run",
+      "status": "PASS"
+    },
+    {
+      "id": "E2E12",
+      "message": "Death, corrupt save rejection and clearing",
+      "status": "PASS"
+    }
+  ],
+  "errors": [],
+  "status": "PASS"
+}
