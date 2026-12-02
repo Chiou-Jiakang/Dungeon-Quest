@@ -977,3 +977,20 @@ M6-AB01、AB03、AB05、AB09 的部分斷言
 - M5、M6、M7 尚未確認的人工案例集中至 M8。
 - Vite JavaScript 容量警告留待 M8 評估。
 - 下一階段：M8 測試與品質改善。
+
+## M8-A 品質驗收（2026-12-02）
+
+| 測試項目 | 結果 |
+| --- | --- |
+| 既有 285 項自動化測試 | PASS |
+| M8-A01 靜音取消已排程音符 | PASS |
+| 完整回歸 | 286/286 PASS |
+| Production Build | PASS |
+| 正式產物 SVG favicon | PASS |
+| 真實瀏覽器完整通關 | PENDING |
+| 重新整理及存檔恢復 | PENDING |
+| 真實音效播放 | PENDING |
+| 相依套件安全及容量評估 | PENDING |
+
+依本次 Node.js Test Runner 與正式建置結果紀錄。
+模擬音訊測試不等同實際音訊聆聽驗收。

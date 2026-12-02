@@ -1,135 +1,56 @@
 # Dungeon Quest 系統架構
 
-## 1. 架構原則
+## 1. 現行架構
 
-本專案採用模組化 JavaScript 架構，
-將場景呈現、遊戲規則、資料及系統職責分離。
-
-核心遊戲規則應盡量保持獨立於 Phaser 渲染層，
-以利後續使用 Node.js 進行自動化測試。
-
-## 2. 技術分層
-
-| 層級 | 職責 |
-| --- | --- |
-| Presentation | Phaser 場景、畫面及動畫 |
-| Input | 鍵盤與滑鼠輸入 |
-| Game Systems | 移動、回合、戰鬥、AI |
-| Domain Entities | 玩家、敵人與道具狀態 |
-| Data | 地圖、敵人及道具配置 |
-| Persistence | 本機存檔與讀檔 |
-
-目前已實作基本場景管理、地圖、角色、移動、輸入及 HUD，
-A* 尋路核心及場景視覺化已實作；敵人、戰鬥及持久化系統將逐步建立。
-
-## 3. 目前場景架構
-
-```mermaid
-flowchart TD
-    A[index.html] --> B[main.js]
-    B --> C[BootScene]
-    C --> D[MenuScene]
-    D -->|START GAME| E[DungeonScene]
-    E -->|BACK TO MENU| D
-```
-
-## 4. 已實作模組
-
-| 檔案 | 職責 |
-| --- | --- |
-| index.html | HTML 入口及遊戲容器 |
-| src/main.js | Phaser Game 初始化 |
-| src/style.css | 全域樣式與畫面配置 |
-| src/scenes/BootScene.js | 遊戲啟動 |
-| src/scenes/MenuScene.js | 主選單及互動 |
-| src/scenes/DungeonScene.js | 地下城場景與關卡資料呈現 |
-| src/data/levels.js | 不可變地圖及關卡配置 |
-| tests/levels.test.js | 地圖資料單元測試 |
-| src/systems/GridMap.js | 地圖座標、地形、通行、相鄰格及畫面座標轉換 |
-| tests/grid-map.test.js | GridMap 單元測試 |
-| src/entities/Player.js | 玩家資料、座標與生命值管理 |
-| tests/player.test.js | Player 單元測試 |
-| src/systems/MovementSystem.js | 格子移動與碰撞規則 |
-| tests/movement-system.test.js | 移動規則與整合測試 |
-| src/systems/InputSystem.js | 按鍵映射與輸入冷卻 |
-| tests/input-system.test.js | 輸入規則與移動整合測試 |
-| src/ui/PlayerHudState.js | 不可變角色狀態快照與狀態比較 |
-| src/ui/PlayerHUD.js | 角色資訊與動態 HP 進度條 |
-| tests/player-hud-state.test.js | HUD 狀態快照測試 |
-| tests/player-hud.test.js | HUD 顯示與生命週期測試 |
-| tests/m1-integration.test.js | M1 跨模組與場景整合回歸測試 |
-| src/systems/PathfindingSystem.js | A* 最短路徑搜尋與優先佇列 |
-| tests/pathfinding-system.test.js | 尋路單元測試與 BFS 最短路徑比對 |
-| src/ui/PathPreview.js | 滑鼠目標選取、路徑呈現及更新控制 |
-| tests/path-preview.test.js | 尋路預覽及場景整合回歸測試 |
-
-## 5. 預計新增模組
+核心遊戲規則獨立於 Phaser 渲染層，以利單元及整合測試。
 
 | 模組 | 職責 |
 | --- | --- |
-| Enemy | 敵人狀態與行為 |
-| Boss | 特殊敵人與階段行為 |
-| EnemyAI | FSM 與行為決策 |
-| TurnManager | 玩家與敵人的回合順序 |
-| CombatSystem | 傷害、攻擊及死亡判定 |
-| Inventory | 背包與裝備管理 |
-| SaveManager | 存檔、讀檔及資料驗證 |
-| GameOverScene | 失敗畫面 |
-| VictoryScene | 勝利畫面 |
+| BootScene / MenuScene | 啟動、主選單與存檔操作 |
+| DungeonScene | 場景整合、輸入、樓層及生命週期 |
+| Player / Enemy | 角色資料與狀態 |
+| GridMap / MovementSystem | 地圖查詢、移動與碰撞 |
+| InputSystem | 輸入映射與冷卻 |
+| PathfindingSystem | A*、Manhattan heuristic、最小堆積 |
+| PathPreview | 地形路徑預覽 |
+| EnemyStateMachine / EnemyAI | 狀態轉移及敵人行為 |
+| EnemyTurnSystem | 玩家及敵人回合協調 |
+| CombatSystem | 攻擊、傷害及死亡判定 |
+| Inventory | 背包容量與堆疊 |
+| FloorLoot | 寶箱與敵人掉落物 |
+| SaveSystem | 存檔序列化、驗證及儲存 |
+| AudioEffects | Web Audio 音效及資源清理 |
+| PlayerHUD / EnemyView / InventoryView | 畫面狀態同步 |
+| CombatPresentation | 戰鬥日誌、傷害效果及勝負畫面 |
+| VisualTheme | 程式繪製美術與道具圖示 |
+| dungeonFloors / items / bossRules | 關卡、道具及 Boss 規則 |
 
-上述模組尚未實作，名稱及位置可依開發需要調整。
+## 2. 系統資料流
 
-## 6. 預定資料流
+使用者輸入 → DungeonScene → 行動驗證及 EnemyTurnSystem → 核心遊戲狀態 → HUD 與場景同步。
 
-```mermaid
-flowchart TD
-    A[Player Input] --> B[Action Validation]
-    B -->|Valid| C[Game Systems]
-    B -->|Invalid| D[Reject Action]
-    C --> E[Game State]
-    E --> F[Enemy AI]
-    F --> G[Resolve Enemy Actions]
-    G --> E
-    E --> H[Phaser Rendering]
-    E --> I[SaveManager]
-```
+玩家有效移動、攻擊及道具操作可推進敵人回合；無效行動不推進回合。拾取物品及切換音效不額外消耗回合。
 
-此圖為目標架構，不代表目前已實作。
+成功初始化樓層後，SaveSystem 建立角色起點快照並寫入 LocalStorage。讀檔重新初始化該樓層，而非還原每個敵人的戰鬥進度。
 
-## 7. 資料管理
+## 3. 遊戲引擎與呈現
 
-- 地圖以二維陣列表示地形。
-- 角色位置使用整數格子座標。
-- 遊戲資料與視覺物件分離。
-- 敵人及道具數值集中管理。
-- 存檔資料使用可序列化 JSON 結構。
-- 遊戲規則不得完全依賴畫面座標。
+- Phaser 4.2.1。
+- 邏輯解析度 960 x 640。
+- Scale.FIT、CENTER_BOTH。
+- 像素渲染。
+- 場景結束時清理輸入、視覺物件及音訊資源。
 
-## 8. 遊戲引擎設定
+## 4. 技術限制
 
-- Phaser：4.2.1
-- Vite：目前安裝 8.3.8
-- 邏輯解析度：960 x 640
-- 縮放模式：Scale.FIT
-- 置中模式：CENTER_BOTH
-- 像素渲染：啟用
+- 無後端、帳號及雲端存檔。
+- LocalStorage 不提供防竄改保證。
+- 路徑預覽尚未納入即時敵人佔位。
+- 真實瀏覽器完整驗收及建置容量評估留待 M8 後續階段。
 
-## 9. 測試策略
+## 5. 歷史架構紀錄
 
-- 核心演算法：單元測試。
-- 系統協作：整合測試。
-- 場景及介面：瀏覽器操作測試。
-- 正式版本：Vite Build 與 Preview。
-
-## 10. 技術限制
-
-目前不包含後端伺服器或資料庫。
-
-localStorage 僅提供本機瀏覽器存檔，
-不保證跨裝置同步或防止使用者修改資料。
-
-正式發布前應檢查遊戲資源容量、載入效能、
-第三方資源授權及瀏覽器相容性。
+以下保留各開發階段的設計演進；較早的規劃及限制不應視為最新狀態。
 
 ## M1-B GridMap 實作補充
 

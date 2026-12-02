@@ -391,3 +391,24 @@ test('M7-EF10: audio disposal is idempotent and prevents replay', () => {
 
   assert.equal(context.oscillators.length, 2);
 });
+
+test('M8-A01: mute cancels scheduled audio before unmute', () => {
+  const { audio, context } = audioFixture();
+
+  assert.equal(audio.play('victory'), true);
+  assert.equal(context.oscillators.length, 4);
+
+  assert.equal(audio.toggle(), false);
+
+  for (const oscillator of context.oscillators) {
+    assert.equal(
+      oscillator.stops.at(-1), context.currentTime
+    );
+    assert.equal(oscillator.stops.length, 2);
+  }
+
+  assert.equal(audio.toggle(), true);
+  assert.equal(context.oscillators.length, 4);
+
+  audio.dispose();
+});

@@ -106,6 +106,18 @@ export default class AudioEffects {
         this.enabled ? 0.14 : 0;
     }
 
+    // Cancel scheduled notes when muting.
+    // Unmuting must not resume an old sound cue.
+    if (!this.enabled) {
+      for (const oscillator of this.#active) {
+        try {
+          oscillator.stop(this.#context.currentTime);
+        } catch {
+          // The oscillator may already have ended.
+        }
+      }
+    }
+
     return this.enabled;
   }
 
