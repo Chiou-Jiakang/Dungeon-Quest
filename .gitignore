@@ -25,3 +25,5 @@ dist-ssr
 
 # Browser QA output
 /dist-qa/
+
+/.qa-results/

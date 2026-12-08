@@ -820,3 +820,23 @@ Vendor 容量仍可能觸發 Vite 警告。LocalStorage 不提供防竄改保證
 - QA 建置與正式建置隔離。
 - 七份文件與驗收證據集中納入 M8-D 提交。
 - Git 同步結果以實際 Commit、Push 及 SHA 比對為準。
+
+
+## v1.0.0 最終技術驗收（2026-12-08）
+
+- Node.js 自動化測試：286/286 PASS。
+- Edge 端對端測試：12/12 PASS。
+- 合計驗收案例：298/298 PASS。
+- Production Build：PASS。
+- QA Build：PASS。
+- Production / Full npm audit：0 個已知相依套件漏洞。
+- 正式 JavaScript 建置容量：1416088 bytes。
+- 正式版本不包含 QA 觀測介面。
+- 最終驗收證據：docs/qa/m9/。
+- 原始回歸報告位於 .qa-results/regression.txt。
+- Regression SHA256：E4E79775C70946919CB52385841AA1A6DBC01F3F704AEF41C7D224D726480B4B。
+
+完整通關於 QA 建置驗證；正式建置已驗證啟動及新遊戲。
+實際音效聆聽、手機與跨瀏覽器相容性未全面驗證。
+大型 vendor chunk 警告仍可能存在。
+正式發布狀態以 GitHub Releases 為準。

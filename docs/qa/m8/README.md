@@ -38,3 +38,7 @@ browser-qa.cjs 為原始 Windows QA 腳本，依賴外部 QA 資料夾、Playwri
 Regression SHA256：244B470C11BA561FC0E044F02A2AB08631E4E187D4660CF0339143E44B12049B
 
 本次測試不代表全面安全稽核、跨瀏覽器相容性或實際音效聆聽驗證。
+
+
+## v1.0.0
+M9 已提供可重現的瀏覽器測試指令，詳見根目錄 README.md。

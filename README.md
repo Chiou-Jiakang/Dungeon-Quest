@@ -8,9 +8,9 @@ Dungeon Quest 是一款單人 2D 俯視角、格子移動及回合制地下城 R
 
 - 專案編號：Project 05
 - 開發起始日期：2026-11-25
-- 目前版本：0.0.0（Development Build）
-- 正式發布目標：v1.0.0
-- 開發狀態：M8 品質技術驗收完成；M9 正式發布尚待執行。
+- 目前版本：1.0.0
+- 正式版本：v1.0.0
+- 開發狀態：v1.0.0 技術驗收完成；發布狀態見 GitHub Releases。
 
 ## 核心功能
 
@@ -110,3 +110,38 @@ Dungeon Quest 是一款單人 2D 俯視角、格子移動及回合制地下城 R
 - [瀏覽器驗收報告](docs/qa/m8/browser-qa-result.json)
 - [完整通關畫面](docs/qa/m8/victory.png)
 - [第三方授權資訊](THIRD_PARTY_LICENSES.md)
+
+
+## 正式版本與測試重現
+
+    npm ci
+    npm run build
+    npm run build:qa
+    npm run test:browser
+
+瀏覽器測試需要 Microsoft Edge。
+QA 輸出位於 .qa-results/。
+
+- [Release Notes](docs/RELEASE_NOTES.md)
+- [最終 QA 報告](docs/qa/m9/browser-qa-result.json)
+- [GitHub Releases](https://github.com/Chiou-Jiakang/Dungeon-Quest/releases)
+
+
+## v1.0.0 最終技術驗收（2026-12-08）
+
+- Node.js 自動化測試：286/286 PASS。
+- Edge 端對端測試：12/12 PASS。
+- 合計驗收案例：298/298 PASS。
+- Production Build：PASS。
+- QA Build：PASS。
+- Production / Full npm audit：0 個已知相依套件漏洞。
+- 正式 JavaScript 建置容量：1416088 bytes。
+- 正式版本不包含 QA 觀測介面。
+- 最終驗收證據：docs/qa/m9/。
+- 原始回歸報告位於 .qa-results/regression.txt。
+- Regression SHA256：E4E79775C70946919CB52385841AA1A6DBC01F3F704AEF41C7D224D726480B4B。
+
+完整通關於 QA 建置驗證；正式建置已驗證啟動及新遊戲。
+實際音效聆聽、手機與跨瀏覽器相容性未全面驗證。
+大型 vendor chunk 警告仍可能存在。
+正式發布狀態以 GitHub Releases 為準。

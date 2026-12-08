@@ -5,7 +5,7 @@
 版本編號原則參考 Semantic Versioning，
 並採用 Added、Changed、Fixed、Removed 等分類。
 
-## [Unreleased]
+## [1.0.0] - 2026-12-08
 
 ### M8-B/C/D
 
@@ -380,3 +380,23 @@ M5-D/E/F 瀏覽器驗收：精簡 Smoke Test 3/3 PASS；其餘人工操作留待
 - 286/286 自動化測試通過。
 - Production Build 通過。
 - 真實瀏覽器完整驗收仍待完成。
+
+
+## v1.0.0 最終技術驗收（2026-12-08）
+
+- Node.js 自動化測試：286/286 PASS。
+- Edge 端對端測試：12/12 PASS。
+- 合計驗收案例：298/298 PASS。
+- Production Build：PASS。
+- QA Build：PASS。
+- Production / Full npm audit：0 個已知相依套件漏洞。
+- 正式 JavaScript 建置容量：1416088 bytes。
+- 正式版本不包含 QA 觀測介面。
+- 最終驗收證據：docs/qa/m9/。
+- 原始回歸報告位於 .qa-results/regression.txt。
+- Regression SHA256：E4E79775C70946919CB52385841AA1A6DBC01F3F704AEF41C7D224D726480B4B。
+
+完整通關於 QA 建置驗證；正式建置已驗證啟動及新遊戲。
+實際音效聆聽、手機與跨瀏覽器相容性未全面驗證。
+大型 vendor chunk 警告仍可能存在。
+正式發布狀態以 GitHub Releases 為準。
